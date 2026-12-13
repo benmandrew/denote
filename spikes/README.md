@@ -65,6 +65,11 @@ See `../findings.md` for the results.
 - `bench-varied.typ`: as `bench.typ`, but each equation has its own variable, so memoisation cannot reuse results between equations.
 - `bundle-html.typ`: bundle export refuses an HTML document without `--features html`. With `typst eval '"html" in dictionary(std)'` (false without the feature, true with it), this shows that `target()` can only be `"html"` when `html` is defined. `denote` skips `context` in that case.
 
+## `v02/`: v0.2
+
+- `context-alt.typ`: equations inside `context` blocks get alt text that passes PDF/UA-1. Each block is wrapped; `query` finds the equations between the wrapper and an end marker, and a show-set rule keyed on each equation body sets the alt text. The document converges.
+- `context-alt-unstable.typ`: two variants that do not converge. Rules only for equations whose queried alt is none disappear on the next pass, because the queried equation then has alt text (`--input mode=filter`). Show-set rules keyed on a location do not converge either (`--input mode=loc`).
+
 ## `tinymist/`: editor support
 
 `client.py` is a minimal Language Server Protocol client that sends hover, definition, completion and signature-help requests for the documents in `work/`. Run with `TINYMIST=<path to tinymist> python3 -I tinymist/client.py`.

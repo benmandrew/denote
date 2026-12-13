@@ -45,7 +45,9 @@ Only the arguments of `denote` symbols are bracketed. Hand-written notation arou
 
 ## Alt text
 
-`#show: alt-text` gives every equation generated alt text. It rewrites the evaluated document before any equation is shown, keeping labels, numbering and set rules. Put it after your template's show rules. It cannot reach equations inside `context` blocks; wrap those in `deq($ … $)`, which builds one equation with generated alt text. Alt text an equation already has is kept.
+`#show: alt-text` gives every equation generated alt text. It rewrites the evaluated document before any equation is shown, keeping labels, numbering and set rules. Put it after your template's show rules. Alt text an equation already has is kept.
+
+The rewrite cannot see inside `context` blocks, tables or grids. It wraps each one, and once the block is laid out, `query` finds the equations inside it and a show-set rule per equation body sets their alt text. This costs one more layout pass, and its cost grows with the square of the number of distinct equations in one block: 1,000 in one `context` block take 1.19 s to compile, against 0.41 s outside it. Equations that a show rule creates, such as one added by a template's heading rule, are still missed; wrap those in `deq($ … $)`, which builds one equation with generated alt text.
 
 Typst does not let a show rule on `math.equation` set alt text for PDF/UA-1, because the original equation stays in the tagged document ([quarto-cli#13870](https://github.com/quarto-dev/quarto-cli/issues/13870) hit the same limit). That is why `alt-text` rewrites the document instead.
 
@@ -88,7 +90,7 @@ The `intent` output follows the [MathML 4 intent](https://www.w3.org/TR/mathml4/
 ## Known limitations
 
 - Minimal bracketing only; see [Brackets](#brackets).
-- `alt-text` misses equations inside `context` blocks.
+- `alt-text` misses equations that a show rule creates; wrap those in `deq`.
 - Typst drops `math.equation(alt:)` in HTML export; there, `intent` carries the semantics.
 - Links are made in PDF export only.
 - Speech is the English text each symbol's author writes; there is no translation.

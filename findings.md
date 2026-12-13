@@ -129,7 +129,7 @@ Relevant concepts: core `composed-with` (∘, infix, no speech template), open `
 | `show math.equation: set math.equation(alt: "static")` | passes, but cannot read the body |
 | `#show: rewrite`, rewriting the evaluated document before equations are shown | passes |
 
-The rewrite walks the content tree. It rebuilds sequences, `styled` nodes (`f(child, styles)` works positionally), and every element with a `body`, rewriting every content field so figure captions are covered. It keeps labels and numbering, and its PNG output is identical to the document without it. Equations inside `context` blocks stay unreachable, because `context` content is opaque. Quarto hit the show-rule limit in [quarto-cli#13870](https://github.com/quarto-dev/quarto-cli/issues/13870). A replacing show rule (#7165) would remove the need for the rewrite.
+The rewrite walks the content tree. It rebuilds sequences, `styled` nodes (`f(child, styles)` works positionally), and every element with a `body`, rewriting every content field so figure captions are covered. It keeps labels and numbering, and its PNG output is identical to the document without it. Equations inside `context` blocks stay unreachable to the rewrite, because `context` content is opaque; v0.2 reaches them another way (see "v0.2" below). Quarto hit the show-rule limit in [quarto-cli#13870](https://github.com/quarto-dev/quarto-cli/issues/13870). A replacing show rule (#7165) would remove the need for the rewrite.
 
 ## 5. Editor support (Tinymist 0.15.14)
 
@@ -185,7 +185,7 @@ Input needs the MathML namespace. The rules and binary versions differ by one pa
 2. *Modules* are namespaces: `namespace("algebra/group")` returns a value that `symdef` and `vardef` take as their first argument and use to prefix the identity.
 3. *Occurrences* are `[#metadata(info)<denote-occ>#body]`. `info` holds the identity, kind, arity, argument structure and the finished speech string, so it is JSON-serialisable and alt text needs no lookup.
 4. *Components* are resolved by a show rule scoped to each occurrence, into per-symbol labels `denote:<id>`. Highlighting and linking are show rules on those labels. A symbol without arguments is labelled once, at declaration.
-5. *Alt text* comes from `deq(…)` per equation or from a document-level `#show: alt-text` rewrite; the rewrite misses equations inside `context`.
+5. *Alt text* comes from `deq(…)` per equation or from a document-level `#show: alt-text` rewrite; v0.2 extends the rewrite to equations inside `context`, tables and grids.
 6. *HTML* is built at evaluation time only when the `html` feature is on, and reaches the document only under `target() == "html"`. Without the feature an occurrence has no `context` element. An occurrence is `<mrow intent data-denote-symbol>`, each argument is `<mrow arg data-denote-arg>`, and each component is `<mrow data-denote-comp>`, wrapped in `math.class` when the author gives a class.
 7. *Tests* use a Python standard-library runner. Tytanic cannot run HTML tests or pass `--features` ([tytanic#200](https://github.com/typst-community/tytanic/issues/200), [#267](https://github.com/typst-community/tytanic/issues/267)), and one runner for both targets is simpler.
 
@@ -214,13 +214,19 @@ PDF export scans system fonts for about 60 ms, and `--ignore-system-fonts` remov
 
 **Speech text.** MathCAT reads an open concept name from `intent: auto` as words, so `nle` in `tests/symbols.typ`, declared in namespace `arith`, is read as "arith le of …" (`tests/speech/group.txt`, line 5). A notation author who wants good speech should give a core concept name, such as `composed-with`, or a function.
 
+## v0.2
+
+These were tested on Typst 0.15.1.
+
+**Alt text inside `context` blocks** (`spikes/v02/context-alt.typ`). `query` finds equations inside a `context` block once the block is laid out, even though the rewrite cannot see into it. The rewrite wraps each `context` block, table and grid in a `context` of its own, followed by an end-marker `metadata`. The wrapper queries the equations between itself and the marker. For each distinct equation body, it adds a show-set rule `show math.equation.where(body: b): set math.equation(alt: …)`. Show-set rules pass PDF/UA-1 (section 4), and explicit alt text still wins over them. The rules depend only on equation bodies, so the layout converges. Two variants do not converge (`spikes/v02/context-alt-unstable.typ`). The first adds rules only for equations whose queried alt is `none`, and those rules disappear on the next layout pass. The second keys rules on locations. With the end marker added, PDF page content stays byte-identical to the hand-written document (`tests/cases/styling.typ`). On 1,000 distinct equations in one `context` block, the compile takes 1,186 ms, against 408 ms with the same equations outside `context` and 144 ms with no alt text (`hyperfine`, 5 runs). Each distinct equation in a block adds a rule that every equation in the block is matched against. Equations that a show rule creates are still out of reach.
+
 ## Upstream recommendations for Ben
 
 These are suggestions only; nothing was filed.
 
 - typst/typst#147 (user-defined elements): would let a symbol be a real element that show rules select by type.
 - typst/typst#8262 (intent API): would carry `intent` into PDF/UA-2 tagging. `denote`'s identity and argument structure match what it asks for.
-- typst/typst#7165 (replacing show rules): would remove the need for the alt-text rewrite.
+- typst/typst#7165 (replacing show rules): would remove the need for the alt-text rewrite and its per-block rules, and would reach equations that show rules create.
 - New issue: expose `default_math_class` to scripting, so `comp` can infer the class.
 - New issue: emit `alttext` (or similar) on `<math>` from `math.equation(alt:)` in HTML export.
 - Tytanic #200 and #267: HTML tests and `--features`.

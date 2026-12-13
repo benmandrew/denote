@@ -24,8 +24,30 @@
   }
 }
 
+// Content whose equations the rewrite cannot reach: a `context` block is
+// opaque, and tables and grids are not rebuilt. Wrap it so that its equations
+// get alt text from show-set rules, one per equation body. `query` finds
+// the equations between the wrapper and an end marker once the block is laid
+// out. A show-set rule passes PDF/UA-1, and a show rule that rebuilds the
+// equation does not (`spikes/phase1/alt-rewrite.typ`). The rules depend
+// only on equation bodies, so the layout converges
+// (`spikes/v02/context-alt.typ`).
+#let _opaque = ("context", "table", "grid")
+#let _wrap-opaque(c) = [#context {
+  let start = here()
+  let ends = query(selector(<denote-alt-end>).after(start))
+  if ends.len() == 0 { return c }
+  let eqs = query(selector(math.equation).after(start).before(ends.first().location()))
+  let out = c
+  for b in eqs.map(eq => eq.body).dedup() {
+    out = { show math.equation.where(body: b): set math.equation(alt: speak(b)); out }
+  }
+  out
+}#metadata(none)<denote-alt-end>]
+
 /// Rewrite evaluated content so that every equation without alt text gets
-/// generated alt text. Equations inside `context` blocks cannot be reached.
+/// generated alt text, including equations inside `context` blocks, tables
+/// and grids.
 #let rewrite(c) = {
   if type(c) != content { return c }
   let f = c.func()
@@ -33,6 +55,7 @@
     return if c.at("alt", default: none) == none { _with-alt(c) } else { c }
   }
   let name = repr(f)
+  if name in _opaque { return _wrap-opaque(c) }
   if name == "sequence" { return c.children.map(rewrite).join() }
   if name == "styled" { return f(rewrite(c.child), c.styles) }
   if c.has("body") and type(c.body) == content {
@@ -58,5 +81,6 @@
 
 /// Document show rule: `#show: alt-text`. Gives every equation generated alt
 /// text, so that the document can pass PDF/UA-1. Put it after your template's
-/// show rules. Equations inside `context` are missed; wrap those in `deq`.
+/// show rules. Equations that a show rule creates, such as one in a template's
+/// heading rule, are missed; wrap those in `deq`.
 #let alt-text(doc) = rewrite(doc)

@@ -9,6 +9,8 @@
     "speech": "(..) => ..",
     "intent": "composed-with",
     "tight": false,
+    "prec": null,
+    "assoc": null,
     "bracket": "auto",
     "class": null
   },

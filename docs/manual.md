@@ -9,7 +9,7 @@ A *symbol* has an identity, an *arity* (its number of arguments), a notation and
 | Function | Purpose |
 |---|---|
 | `namespace(path)` | A namespace; `namespace("algebra/group")` and the name `op` give the identity `algebra/group?op`. |
-| `symdef(ns, name, args:, notation:, speech:, intent:, tight:, bracket:, class:)` | Declare a constant symbol. `ns` may be `none`. |
+| `symdef(ns, name, args:, notation:, speech:, intent:, tight:, prec:, assoc:, bracket:, class:)` | Declare a constant symbol. `ns` may be `none`. |
 | `vardef(name, ns:, …)` | Declare a variable. Same parameters; the intent defaults to `none`, so assistive technology reads the glyph. |
 | `comp(body, class:)` | Inside a notation, mark the glyphs that are the symbol itself, as opposed to its arguments. These are highlighted and linked. |
 
@@ -18,7 +18,9 @@ The parameters of `symdef`:
 - `notation`: `(a, b, …) => content`, or content when `args` is 0. All of a 0-ary notation is its component.
 - `speech`: `(a, b, …) => str` over the arguments' speech, used for alt text. It defaults to the name.
 - `intent`: a MathML intent concept name such as `"composed-with"`, with optional properties such as `"inverse:postfix"`. A function `($a, $b, …) => str` gives full control. `auto` derives a name from the identity, and `none` emits no intent.
-- `tight`: the notation binds tighter than any infix operator (a script, a call or a delimited form), so it never gets brackets as an argument.
+- `tight`: the notation binds tighter than any operator (a script, a call or a delimited form), so it never gets brackets as an argument.
+- `prec`: a number for how tightly the notation binds; higher binds tighter. See [Brackets](#brackets).
+- `assoc`: `"left"` or `"right"`, for a notation such as `+` whose repeated use needs no brackets on one side. It needs `prec`.
 - `bracket`: whether compound arguments get brackets. An array gives one boolean per position; use `false` where the notation already delimits the argument, as a fraction does.
 - `class`: the maths class of the whole occurrence, for a symbol whose notation is a lone operator.
 
@@ -28,9 +30,24 @@ Notation functions are called in maths, so their names need at least two letters
 
 ## Brackets
 
-An argument that is itself a compound occurrence gets parentheses, so `ginv(gop(a, b))` renders as $(a ∘ b)^{-1}$ and not as $a ∘ b^{-1}$. A symbol marked `tight` is never bracketed, and a position marked `false` in `bracket` is never bracketed. Bracketed arguments are bracketed in alt text and in MathML too.
+`denote` puts parentheses around an argument that is itself a compound occurrence when the notation would be ambiguous without them. So `ginv(gop(a, b))` renders as $(a ∘ b)^{-1}$ and not as $a ∘ b^{-1}$. Bracketed arguments are bracketed in alt text and in MathML too.
 
-This is *minimal bracketing*. It has no precedence levels, so `nle(nadd(a, b), c)` renders as $(a + b) ≤ c$. Full precedence handling is planned for version 0.2.
+An argument gets no brackets if any of these holds:
+
+- its symbol has no arguments, or is marked `tight`;
+- its position is marked `false` in `bracket`, because the notation already delimits it;
+- both symbols have a `prec`, and the argument's is higher;
+- both have the same `prec`, and the argument is in the first position of a symbol with `assoc: "left"` or the last position of one with `assoc: "right"`.
+
+Otherwise it gets brackets, including whenever either symbol has no `prec`. A symbol without a `prec` therefore keeps every compound argument bracketed, which is safe but can add brackets that a reader does not need.
+
+```typ
+#let nadd = symdef(num, "add", args: 2, prec: 60, assoc: "left", …)
+#let nmul = symdef(num, "mul", args: 2, prec: 70, assoc: "left", …)
+#let nle = symdef(num, "le", args: 2, prec: 30, …)
+```
+
+With these, `nle(nadd(nadd(a, b), c), d)` renders as $a + b + c ≤ d$, `nadd(a, nadd(b, c))` as $a + (b + c)$, and `nmul(nadd(a, b), c)` as $(a + b) ⋅ c$. Precedences are plain numbers compared across all symbols, so symbols from different namespaces need agreeing scales. The tests use 30 for relations, 60 for addition, 70 for multiplication and 75 for prefix negation.
 
 Only the arguments of `denote` symbols are bracketed. Hand-written notation around an occurrence is left as it is, so `$-nadd(a, b)$` renders as $-a + b$; write `$-(nadd(a, b))$` for the negation of a sum.
 
@@ -89,7 +106,7 @@ The `intent` output follows the [MathML 4 intent](https://www.w3.org/TR/mathml4/
 
 ## Known limitations
 
-- Minimal bracketing only; see [Brackets](#brackets).
+- Precedence is one number per symbol. A notation that binds differently on its two sides, or a prefix operator inside the right operand (`nsub(a, nneg(b))` renders as $a - -b$), cannot be described more finely.
 - `alt-text` misses equations that a show rule creates; wrap those in `deq`.
 - Typst drops `math.equation(alt:)` in HTML export; there, `intent` carries the semantics.
 - Links are made in PDF export only.

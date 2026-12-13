@@ -6,6 +6,7 @@
     "kind": "constant",
     "arity": 2,
     "tight": false,
+    "prec": null,
     "args": [
       {
         "text": "a"
@@ -28,6 +29,7 @@
     "kind": "constant",
     "arity": 1,
     "tight": true,
+    "prec": null,
     "args": [
       {
         "text": "b"
@@ -42,6 +44,7 @@
     "kind": "constant",
     "arity": 0,
     "tight": false,
+    "prec": null,
     "args": [],
     "speech": "the identity"
   },
@@ -52,6 +55,7 @@
     "kind": "constant",
     "arity": 2,
     "tight": true,
+    "prec": null,
     "args": [
       {
         "text": "(..) => .."
@@ -78,6 +82,7 @@
     "kind": "constant",
     "arity": 2,
     "tight": false,
+    "prec": 60,
     "args": [
       {
         "symbol": "x",
@@ -96,6 +101,7 @@
     "kind": "variable",
     "arity": 0,
     "tight": false,
+    "prec": null,
     "args": [],
     "speech": "x"
   }

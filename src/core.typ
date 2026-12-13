@@ -94,6 +94,20 @@
   n
 }
 
+// Whether a compound argument at position `i` of `decl` gets brackets.
+// A tight argument never does. When both symbols have a precedence, the
+// argument does not if it binds tighter, or if it binds equally and this is
+// the side that `assoc` names. Otherwise it does.
+#let _needs-brackets(decl, i, inner) = {
+  if inner.arity == 0 or inner.tight { return false }
+  let p = decl.prec
+  let q = inner.prec
+  if p == none or q == none { return true }
+  if q > p { return false }
+  if q < p { return true }
+  not ((decl.assoc == "left" and i == 0) or (decl.assoc == "right" and i == decl.arity - 1))
+}
+
 // The occurrence of a symbol with the given arguments.
 #let _make(decl, prep, ..call) = {
   let named = call.named()
@@ -110,11 +124,9 @@
   let shown = ()
   for (i, x) in args.enumerate() {
     let inner = occ-info(x)
-    // Minimal bracketing: an argument that is itself a compound occurrence
-    // gets parentheses, unless that symbol is tight or this position is
-    // delimited. A bracketed argument is spoken in brackets too, so alt text
-    // is unambiguous.
-    let br = prep.bracket.at(i) and inner != none and inner.arity > 0 and not inner.tight
+    // A bracketed argument is spoken in brackets too, so alt text is
+    // unambiguous.
+    let br = prep.bracket.at(i) and inner != none and _needs-brackets(decl, i, inner)
     let s = if inner == none { speak(x) } else { inner.speech }
     speeches.push(if br { "(" + s + ")" } else { s })
     structure.push(if inner == none { (text: s) } else { (symbol: inner.symbol, args: inner.args) })
@@ -134,6 +146,7 @@
     kind: decl.kind,
     arity: decl.arity,
     tight: decl.tight,
+    prec: decl.prec,
     args: structure,
     speech: speech,
   )
@@ -156,12 +169,16 @@
   [#metadata(info)<denote-occ>#body]
 }
 
-#let _declare(kind, mod, name, args, notation, speech, intent, tight, bracket, class) = {
+#let _declare(kind, mod, name, args, notation, speech, intent, tight, prec, assoc, bracket, class) = {
   assert(type(name) == str and name.len() > 0, message: "denote: symbol name must be a non-empty string")
   assert(mod == none or (type(mod) == dictionary and mod.at("denote-namespace", default: false)),
     message: "denote: the first argument must be a namespace from `namespace(…)`, or none")
   assert(type(args) == int and args >= 0, message: "denote: `args` must be a non-negative integer")
   assert(notation != none, message: "denote: " + name + " needs a `notation`")
+  assert(prec == none or type(prec) in (int, float), message: "denote: `prec` must be a number or none")
+  assert(assoc in (none, "left", "right"), message: "denote: `assoc` must be \"left\", \"right\" or none")
+  assert(assoc == none or (prec != none and args > 0),
+    message: "denote: " + name + " has `assoc` but no `prec` or no arguments")
   let notation = if type(notation) == function { notation } else { (..a) => notation }
   let decl = (
     id: if mod == none { name } else { mod.path + "?" + name },
@@ -173,6 +190,8 @@
     speech: speech,
     intent: intent,
     tight: tight,
+    prec: prec,
+    assoc: assoc,
     bracket: bracket,
     class: class,
   )
@@ -193,22 +212,30 @@
 /// - intent (auto, str, function, none): MathML intent concept name, such as
 ///   "composed-with" or "inverse:postfix"; or `($a, $b, …) => str` for full
 ///   control. `auto` derives a name from the identity; `none` emits no intent.
-/// - tight (bool): the notation binds tighter than any infix operator (a
-///   script, a call or a delimited form), so it never gets brackets as an argument.
+/// - tight (bool): the notation binds tighter than any operator (a script,
+///   a call or a delimited form), so it never gets brackets as an argument.
+/// - prec (int, float, none): how tightly the notation binds; higher binds
+///   tighter. As an argument of a symbol that also has a precedence, it gets
+///   brackets only if it binds less tightly, or equally on a side that
+///   `assoc` does not name. `none` means unknown: the argument always gets
+///   brackets.
+/// - assoc (str, none): "left" or "right". An argument with the same
+///   precedence gets no brackets in the first ("left") or last ("right")
+///   position, so `a + b + c` needs none.
 /// - bracket (auto, bool, array): whether compound arguments get brackets;
 ///   an array gives one boolean per position, `false` for delimited positions.
 /// - class (str, none): maths class of the whole occurrence, for symbols whose
 ///   notation is a lone operator.
 #let symdef(ns, name, args: 0, notation: none, speech: none, intent: auto,
-  tight: false, bracket: auto, class: none) = {
-  _declare("constant", ns, name, args, notation, speech, intent, tight, bracket, class)
+  tight: false, prec: none, assoc: none, bracket: auto, class: none) = {
+  _declare("constant", ns, name, args, notation, speech, intent, tight, prec, assoc, bracket, class)
 }
 
 /// Declare a variable. Same parameters as `symdef`; the namespace is optional and
 /// the intent defaults to none, so assistive technology reads the glyph.
 #let vardef(name, ns: none, args: 0, notation: none, speech: none, intent: none,
-  tight: false, bracket: auto, class: none) = {
-  _declare("variable", ns, name, args, notation, speech, intent, tight, bracket, class)
+  tight: false, prec: none, assoc: none, bracket: auto, class: none) = {
+  _declare("variable", ns, name, args, notation, speech, intent, tight, prec, assoc, bracket, class)
 }
 
 /// The declaration of a symbol: its identity, namespace, name, kind and

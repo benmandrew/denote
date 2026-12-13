@@ -10,7 +10,7 @@ A Typst package that gives mathematical symbols a semantic identity separate fro
 - **Layout neutrality.** With all styling off, PDF output is pixel-identical to the hand-written notation, and HTML output has identical browser spacing. Do not use `box` around components: it changes the layout.
 - **Notation function names.** Two or more letters. A single-letter call such as `f(a)` in maths is typeset as text.
 - **MathML wrappers.** Use `mrow`. `html.elem("mo", …)` nests `<mo>` in `<mo>`.
-- **Scope.** No symbol list, no dependency on mannot. Full precedence handling is v0.2.
+- **Scope.** No symbol list, no dependency on mannot. Precedence is one number per symbol (`prec`, `assoc`); hand-written notation has none.
 
 ## Evidence
 

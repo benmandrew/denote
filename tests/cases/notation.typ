@@ -18,3 +18,13 @@
 #pair($ x + 1 $, $ vx + 1 $)
 #pair($ f(x) $, $ vf(vx) $)
 #pair[Inline $a compose b$ and $a + b$.][Inline $gop(a, b)$ and $nadd(a, b)$.]
+// Precedence: nadd, nsub and nmul associate to the left; nneg binds tighter.
+#pair($ a + b + c $, $ nadd(nadd(a, b), c) $)
+#pair($ a + b <= c $, $ nle(nadd(a, b), c) $)
+#pair($ a + b dot c $, $ nadd(a, nmul(b, c)) $)
+#pair($ (a + b) dot c $, $ nmul(nadd(a, b), c) $)
+#pair($ a - b + c $, $ nadd(nsub(a, b), c) $)
+#pair($ a - (b + c) $, $ nsub(a, nadd(b, c)) $)
+#pair($ -a + b $, $ nadd(nneg(a), b) $)
+#pair($ -(a + b) $, $ nneg(nadd(a, b)) $)
+#pair($ (a compose b) + c $, $ nadd(gop(a, b), c) $)

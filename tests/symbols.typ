@@ -21,10 +21,19 @@
   speech: (f, x) => f + " of " + x)
 
 #let num = namespace("arith")
-#let nadd = symdef(num, "add", args: 2, intent: "plus",
+#let nadd = symdef(num, "add", args: 2, intent: "plus", prec: 60, assoc: "left",
   notation: (a, b) => $#a #comp($+$, class: "binary") #b$,
   speech: (a, b) => a + " plus " + b)
-#let nle = symdef(num, "le", args: 2,
+#let nsub = symdef(num, "sub", args: 2, intent: "minus", prec: 60, assoc: "left",
+  notation: (a, b) => $#a #comp($-$, class: "binary") #b$,
+  speech: (a, b) => a + " minus " + b)
+#let nmul = symdef(num, "mul", args: 2, intent: "times", prec: 70, assoc: "left",
+  notation: (a, b) => $#a #comp($dot$, class: "binary") #b$,
+  speech: (a, b) => a + " times " + b)
+#let nneg = symdef(num, "neg", args: 1, intent: "negative", prec: 75,
+  notation: a => $#comp($-$) #a$,
+  speech: a => "negative " + a)
+#let nle = symdef(num, "le", args: 2, prec: 30,
   notation: (a, b) => $#a #comp($<=$, class: "relation") #b$,
   speech: (a, b) => a + " is at most " + b)
 #let ndiv = symdef(num, "div", args: 2, intent: "divide", tight: true, bracket: (false, false),

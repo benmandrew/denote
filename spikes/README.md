@@ -36,3 +36,17 @@ Compile with `typst compile --features html --format html`.
 - `query-metadata.typ`: occurrence metadata read back with `typst eval`.
 - `alt-show-rule.typ`: alt text set by a show rule; the text is right but PDF/UA-1 fails.
 - `alt-wrapper.typ`: alt text set by an explicit equation wrapper; PDF/UA-1 passes and the layout is unchanged.
+
+## `phase1/`: Phase 1 investigation
+
+See `../findings.md` for the results.
+
+- `synapse-in-math.typ`, `synapse-ref.typ`: a synapse reference inside maths links, but shows the notion name as styled text.
+- `nomos-in-math.typ`, `nomos-ref.typ`: a nomos reference inside maths is wrapped in `box` and changes the layout.
+- `highlight-bench.typ`: per-symbol labels against `state` for highlighting; run with `--input mode=none|label|state --input hl=0|1`.
+- `scoped-comp.typ`: a show rule scoped to each occurrence gives every component its symbol's label, for both nesting orders. Run with `--input mode=ref|denote --input hl=0|1`.
+- `alt-rewrite.typ`: a document-level rewrite that adds alt text to every equation outside `context`; passes `--pdf-standard ua-1`.
+
+## `tinymist/`: editor support
+
+`client.py` is a minimal Language Server Protocol client that sends hover, definition, completion and signature-help requests for the documents in `work/`. Run with `TINYMIST=<path to tinymist> python3 -I tinymist/client.py`.

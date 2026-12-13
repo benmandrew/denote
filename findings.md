@@ -1,0 +1,202 @@
+# Phase 1 findings
+
+Investigation for `denote`, carried out on 2026-12-13. Each answer gives its evidence and the version it applies to. Claims marked *unverified* could not be checked.
+
+## Versions
+
+| Tool | Version | Evidence |
+|---|---|---|
+| Typst | 0.15.1 (tag `v0.15.1`, commit `9dfd3a0`) | `typst --version` |
+| Tinymist | 0.15.14, bundling Typst 0.15.1 | `tinymist --version`; release of 2026-12-04 |
+| Tytanic | 0.4.1 supports Typst 0.15.1 (not installed) | release notes of v0.4.0 and v0.4.1 |
+| MathCAT | 0.7.8 binary with the v0.7.7 rules (built in a scratch folder, not installed) | `mathml2text --version` |
+| typst-assets | 0.15.1, which holds the MathML Core operator dictionary | `Cargo.toml:36` of Typst `v0.15.1` |
+
+## Decision gate
+
+None of the three stop conditions holds, so Phase 2 went ahead.
+
+- No existing package or project covers most of the goal (section 1).
+- The core needs only stable features: `metadata`, labels, show rules, `link`, `context`, `math.equation(alt:)` and `query`.
+- No part of the design depends on an unreleased Typst feature. The HTML extension uses `--features html`, which ships in 0.15.1.
+
+## 1. Existing work
+
+The Universe table in `PLAN.md` still stands. GitHub found the projects below; none gives maths notations an identity or emits MathML `intent`. A code search for `intent` together with `math.equation` in Typst files returned no results.
+
+| Project | Licence | Last push | What it does | Overlap |
+|---|---|---|---|---|
+| [Wybxc/mathyml](https://github.com/Wybxc/mathyml) | MIT (*unverified*) | *unverified* | GitHub mirror of mathyml: Typst maths to MathML via `html.elem("math")`. Vendored in [typsite](https://github.com/Glomzzz/typsite). | None; prior art for hand-built MathML |
+| [xushengfeng/xmmath](https://github.com/xushengfeng/xmmath) | Apache-2.0 | 2026-10-06 | Typst maths syntax to MathML | None |
+| [wcshds/typst-math-to-mathml-converter](https://github.com/wcshds/typst-math-to-mathml-converter) | MIT | 2025-01-03 | Converter | None |
+| [munechika-koyo/sphinx-typst-math](https://github.com/munechika-koyo/sphinx-typst-math) | MIT | 2026-12-01 | Typst maths as MathML in Sphinx | None |
+| Typlet, kern, signum, mmtypst, typstdoc | MIT or none | 2026 | Renderers and converters | None |
+| [mcanouil/quarto-typst-extras](https://github.com/mcanouil/quarto-typst-extras) | MIT | 2026-12-13 | Adds maths alt text to Quarto's Typst output; whether it generates the text is *unverified* | Alt text only, Quarto-specific |
+
+Limits of the search: GitHub rate-limited the code search part-way. Codeberg returned HTTP 429 to both the web search and its API (`/api/v1/repos/search`), so Codeberg is *unsearched*. Searches for "typst stex" and "typst OMDoc" returned nothing.
+
+**synapse and nomos inside maths** (`spikes/phase1/synapse-in-math.typ`, `nomos-in-math.typ`):
+
+- synapse 0.1.2: `$ G = syn("group") $` compiles and links, but it shows the notion's name as bold, coloured text. A notion cannot carry a maths notation.
+- nomos 0.1.0: `#ncl($m$)` wraps the reference in `box` (`nomos.typ:88`), so `$ F = #ncl($m$) a $` renders as `m a` with a visible gap. Its PNG hash differs from `$ F = m a $`.
+
+## 2. Element and metadata model
+
+**User-defined elements** are not in 0.15.1 and have no merged PR on `main`. The tracking issue is [typst/typst#147](https://github.com/typst/typst/issues/147) (open). A maintainer (`isuffix`) wrote there that it needs rewrites of large parts of the compiler, and gave "two or three versions" as a guess. [#6547](https://github.com/typst/typst/pull/6547) rewrote the foundations of native elements only. A symbol therefore cannot be a real element in v0.1. Whether an open PR implements #147 is *unverified*, because the PR search hit the rate limit.
+
+**Highlighting mechanism: labels.** Both candidates give output identical to each other and leave the layout unchanged with highlighting off. Labels cost nothing measurable; `state` read in `context` costs 0.035 s more per 2,000 occurrences.
+
+| Mechanism | Highlighting off | Highlighting on |
+|---|---|---|
+| None (baseline) | 0.104 s | — |
+| Per-symbol label, `show label(…): set text(fill:)` | 0.101 s | 0.102 s |
+| `state` read in `context` | 0.110 s | 0.137 s |
+
+Median of 7 runs of `typst compile --input mode=… --input hl=… spikes/phase1/highlight-bench.typ`, 1,000 equations of `gop(a, ginv(b))`.
+
+A label must not go on a nested `$…$`. Inside maths a nested equation is flattened and its label is lost, so show rules on it never fire. Labelling the nested equation's `body` works.
+
+**Attaching identity to components.** A notation function calls `comp(…)` without knowing its symbol. Each occurrence therefore wraps its notation in a show rule that rewrites the generic `<denote-comp>` marker into a per-symbol label (`spikes/phase1/scoped-comp.typ`). The innermost rule wins, so both `gop(a, ginv(b))` and `ginv(gop(a, b))` resolve every component to the right symbol. Layout is unchanged, and the cost is 0.111 s against the 0.104 s baseline on the same 1,000 equations. Relabelling an already-labelled element prints "content labelled multiple times", so `comp` labels a two-child sequence (marker metadata and body) that the rule unpacks.
+
+**Default maths class.** No scripting function exposes it. The lookup is `default_math_class` at `crates/typst-utils/src/lib.rs:385`, used only internally (`attach.rs:161`, `matrix.rs:299`, the lexer at `typst-syntax/src/lexer.rs:734`). The only class setter is `math.class` (`ClassElem`, `math/mod.rs:72`). The notation author must give the class where `denote` needs it. The search was by grep, so another path is *unverified*.
+
+## 3. HTML and MathML export
+
+**Argument references.** MathML 4 (§5.1, [W3C Working Draft of 2026-12-10](https://www.w3.org/TR/2026/WD-mathml4-20261210/)): "An argument reference such as $name refers to a descendant element that has an attribute arg="name". Unlike id attributes, arg attributes do not have to be unique within a document. When searching for a matching element the search should only consider descendants in the MathML namespace, while stopping early at any elements that have a set intent or arg attribute, without descending into them."
+
+The search stops at any element with `intent` or `arg`, so names can repeat across nesting levels. `denote` uses positional names `a`, `b`, `c`, … at every level. A nested occurrence sits inside its parent's `arg` wrapper. MathCAT 0.7.8 speaks the following structure as "a composed with b inverse", and speaks it the same when `arg` and `intent` share one element:
+
+```html
+<mrow intent="composed-with($a,$b)">
+  <mrow arg="a"><mi>a</mi></mrow><mo>∘</mo>
+  <mrow arg="b"><mrow intent="inverse:postfix($a)">
+    <msup><mrow arg="a"><mi>b</mi></mrow><mrow><mo>−</mo><mn>1</mn></mrow></msup>
+  </mrow></mrow>
+</mrow>
+```
+
+An element with `intent` but no `arg` blocks the search, so MathCAT printed nothing for that shape. The cause was not traced.
+
+**Concept names** are NCNames (§5.1 grammar: `concept-or-literal := NCName`, `property := S ':' NCName`). Letters, digits, `.`, `-` and `_` are allowed; `/`, `?` and `:` are not, and `:` starts a property. A leading `_` makes a literal. §5.2: "any string that is an NCName is allowed". MathCAT gave empty output for `a?b` and `algebra/group`.
+
+The mapping `denote` uses:
+
+1. The symbol's `intent:` if given. Core names come first ([core list](https://w3c.github.io/mathml-docs/intent-core-concepts/)), then open names ([open list](https://w3c.github.io/mathml-docs/intent-open-concepts/)).
+2. Otherwise the identity lowercased, with every character other than a letter, digit, `.`, `-` or `_` replaced by `-` and a leading non-letter prefixed with `x-`. `algebra/group?op` becomes `algebra-group-op`; MathCAT speaks "algebra group op of a comma, b".
+3. The full identity always goes in `data-denote-symbol`, so a lossy mapping loses no information.
+
+Relevant concepts: core `composed-with` (∘, infix, no speech template), open `composition` (alias `compose`), core `inverse` (arity 1; "inverse of $a1", postfix form "$a1 inverse"), open `multiplicative-inverse` and `additive-inverse`, core `power`. No core concept exists for a group operation.
+
+**Where Typst decides operator spacing** (paths under `crates/`, tag `v0.15.1`):
+
+- Spacing is computed in the maths IR before HTML conversion: `spacing()` at `typst-library/src/math/ir/process.rs:278-315` compares neighbouring classes. Relation gets 5/18 em, binary 2/9 em, punctuation and large operators 1/6 em (`math/mod.rs:36-38`).
+- `make_mo` (`typst-html/src/mathml.rs:1086-1196`) emits `form` only if it differs from the position-derived form (line 1131), and `lspace`/`rspace` only if they differ from the operator dictionary (lines 1137-1142). Other items get `<mspace>` (lines 538-551, 636-646).
+- An `html.elem` MathML element becomes a `MathKind::Mathml` item with default properties, so its class is normal (`item.rs:468-475`), and its body is resolved as a separate list (`resolve.rs:~243`). A wrapped `∘` alone has no neighbours, gets 0 em, and Typst writes `lspace="0em"`. A wrapped `+` is first in its list and becomes prefix.
+
+**Keeping spacing without `math.class`:** wrapping a whole row (`#w($f compose g$)`) or only the operands keeps the operator's `lspace`. Only wrapping the operator alone loses it. `denote` therefore wraps whole occurrences and arguments, and wraps an operator component only together with `math.class`.
+
+**Searches** of Typst issues, PRs and the forum:
+
+| Item | State | Summary |
+|---|---|---|
+| [#8262](https://github.com/typst/typst/issues/8262) | open | "Support annotating MathML with intent", for HTML and PDF/UA-2; "we will need to somehow expose the ability for users to specify intent". No API yet. |
+| [#8263](https://github.com/typst/typst/issues/8263) | open | Accessible maths authoring. A maintainer (`reknih`): "Our tooling should take care to avoid degrading AT output by annotating partial subtrees", and "it would be best to allow the paper authors to define new semantics". |
+| [#8983](https://github.com/typst/typst/issues/8983) | open | Grouping element in maths |
+| [#8104](https://github.com/typst/typst/issues/8104) | open | Typed MathML API |
+| [#7165](https://github.com/typst/typst/issues/7165) | open | "Replacing show rules": a show rule that replaces the element instead of wrapping it |
+| [#7401](https://github.com/typst/typst/issues/7401) | open | Access to the source string of maths |
+| [#8803](https://github.com/typst/typst/issues/8803) | open | A figure holding an equation is tagged as an image |
+| Forum 10315, 9735, 7063 | — | Semantic markup, Unicode in MathML, accessibility in 0.14; found by title only, not read |
+
+**Upstream changes.** None is needed for v0.1: `html.elem` already carries `intent`, `arg` and `data-*`. #8262 would let `intent` reach PDF/UA-2 tagging too.
+
+## 4. Accessibility and PDF output
+
+**Automatic MathML accessibility** has no dedicated tracking issue. #8262 is the nearest, and it states package-supplied intent as a goal without a design. Until it lands, `denote`'s generated alt text is the only route to PDF/UA-1.
+
+**`a11y-extras`** gates only experimental PDF table accessibility: `pdf.table_summary`, `pdf.header_cell` and `pdf.data_cell` (`typst-library/src/pdf/mod.rs:18-22`). It has no effect on maths or HTML.
+
+**`alt` in HTML:** the equation rule (`typst-html/src/rules.rs:822-841`) writes only `display` on `<math>`. `math.equation(alt:)` is dropped in HTML export.
+
+**Alt text without a per-equation wrapper** (`spikes/phase1/alt-rewrite.typ`):
+
+| Approach | PDF/UA-1 |
+|---|---|
+| `show math.equation: it => math.equation(alt: …, it.body)` | fails |
+| Same, limited to `.where(alt: none)` | fails |
+| Same, wrapped in `pdf.artifact` | fails |
+| `show math.equation: it => { set math.equation(alt: …); it }` | fails |
+| `show math.equation: set math.equation(alt: "static")` | passes, but cannot read the body |
+| `#show: rewrite`, rewriting the evaluated document before equations are shown | passes |
+
+The rewrite walks the content tree. It rebuilds sequences, `styled` nodes (`f(child, styles)` works positionally), and every element with a `body`, rewriting every content field so figure captions are covered. It keeps labels and numbering, and its PNG output is identical to the document without it. Equations inside `context` blocks stay unreachable, because `context` content is opaque. Quarto hit the show-rule limit in [quarto-cli#13870](https://github.com/quarto-dev/quarto-cli/issues/13870). A replacing show rule (#7165) would remove the need for the rewrite.
+
+## 5. Editor support (Tinymist 0.15.14)
+
+Rerun with `TINYMIST=<path> python3 -I spikes/tinymist/client.py`. `gop` has `///` doc comments with parameter docs.
+
+| Feature | Call in maths | Call in markup | Imported with `*` | `group.op(…)` in maths |
+|---|---|---|---|---|
+| Hover (signature, doc comment, parameter docs) | yes | yes | yes | no |
+| Go to definition | yes | yes | yes, into `lib.typ` | no |
+| Completion after `$ go` | yes | not tested | yes | no |
+| Signature help | yes | yes | yes | no |
+
+Inline maths in a doc comment is mangled in hover (`$a compose b$` shows as `rendersa∘b`). Signature help fires only at some cursor columns. Namespaced calls in maths get no editor support, so the API binds each symbol to a plain name.
+
+## 6. KWARC and FLAMS
+
+No Typst work was found under the KWARC or slatex GitHub organisations, or in the FLAMS and ftml sources. The kwarc.info site was not searched.
+
+FLAMS reads `data-ftml-*` attributes ([ftml `parser/src/keys.rs`](https://github.com/flexiformal/ftml/blob/main/parser/src/keys.rs), 129 keys, GPL-3.0). A symbol application looks like this (simplified from `ftml/tests/leptos/public/all.en.html`):
+
+```html
+<mrow data-ftml-term="OMA" data-ftml-head="http://mathhub.info?a=…&m=testmorph&s=addition" data-ftml-notationid="">
+  <mrow data-ftml-arg="11" data-ftml-argmode="a"><mi>a</mi></mrow>
+  <mrow data-ftml-comp=""><mo>+</mo></mrow>
+  <mrow data-ftml-arg="12" data-ftml-argmode="a"><mi>b</mi></mrow>
+</mrow>
+```
+
+`denote` builds the same shape (occurrence `mrow`, argument `mrow`s, component `mrow`s), so emitting the term-level keys (`term`, `head`, `arg`, `comp`) is feasible. A page that FLAMS can load also needs module and symbol declarations and an archive layout; what that needs from a Typst page is *unverified*. Recorded as feasible for the term level only; not built.
+
+## 7. Consumers of `intent`
+
+- **MathCAT** supports intent in the release used by NVDA and JAWS ([arXiv:2407.06720](https://arxiv.org/html/2407.06720)). The NVDA add-on is [MathCAT](https://addons.nvda-project.org/addons/MathCAT.en.html). The JAWS version is *unverified*.
+- **MathJax 4.1.3 / Speech Rule Engine 5.0.0-rc.5, browsers, VoiceOver:** no evidence of intent support found (*unverified*).
+
+`denote` tests against MathCAT's `mathml2text` CLI, which runs headless:
+
+```sh
+cargo install mathcat --version 0.7.8 --root <dir>     # not with --features include-zip
+git clone --depth 1 --branch v0.7.7 https://github.com/daisy/MathCAT.git
+<dir>/bin/mathml2text -r MathCAT/Rules --mathml '<math xmlns="http://www.w3.org/1998/Math/MathML">…</math>'
+```
+
+Input needs the MathML namespace. The rules and binary versions differ by one patch release; tests should pin both.
+
+## Recommended architecture
+
+**Reuse:** Typst's native MathML export, `html.elem` for attributes, `math.equation(alt:)` for PDF/UA-1, and `query`/`typst eval` for metadata. Nothing from other packages.
+
+**Build:**
+
+1. *Symbols* are functions returned by `symbol(id, args:, notation:, speech:, intent:, …)`; a 0-ary symbol is content. Calling a symbol with `denote-meta: true` returns its declaration, so `highlight`, `links` and `declare` accept the symbol itself.
+2. *Modules* are namespaces: `module("algebra/group")` returns `symbol` and `variable` constructors that prefix the identity.
+3. *Occurrences* are `[#metadata(info)<denote-occ>#body]`. `info` holds the identity, kind, arity, argument structure and the finished speech string, so it is JSON-serialisable and alt text needs no lookup.
+4. *Components* are resolved by a show rule scoped to each occurrence, into per-symbol labels `denote:<id>`. Highlighting and linking are show rules on those labels.
+5. *Alt text* comes from `deq(…)` per equation or from a document-level `#show: alt-text` rewrite; the rewrite misses equations inside `context`.
+6. *HTML* runs only under `target() == "html"`. An occurrence is `<mrow intent data-denote-symbol>`, each argument is `<mrow arg data-denote-arg>`, and each component is `<mrow data-denote-comp>`, wrapped in `math.class` when the author gives a class.
+7. *Tests* use a Python standard-library runner. Tytanic cannot run HTML tests or pass `--features` ([tytanic#200](https://github.com/typst-community/tytanic/issues/200), [#267](https://github.com/typst-community/tytanic/issues/267)), and one runner for both targets is simpler.
+
+## Upstream recommendations for Ben
+
+These are suggestions only; nothing was filed.
+
+- typst/typst#147 (user-defined elements): would let a symbol be a real element that show rules select by type.
+- typst/typst#8262 (intent API): would carry `intent` into PDF/UA-2 tagging. `denote`'s identity and argument structure match what it asks for.
+- typst/typst#7165 (replacing show rules): would remove the need for the alt-text rewrite.
+- New issue: expose `default_math_class` to scripting, so `comp` can infer the class.
+- New issue: emit `alttext` (or similar) on `<math>` from `math.equation(alt:)` in HTML export.
+- Tytanic #200 and #267: HTML tests and `--features`.
+- Tinymist: hover and definition for namespaced calls in maths (`group.op(…)`).

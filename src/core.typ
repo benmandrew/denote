@@ -18,7 +18,13 @@
 ///   the class is given.
 #let comp(body, class: none) = {
   let body = if type(body) == content and body.func() == math.equation { body.body } else { body }
-  [#[#metadata(class)#body]<denote-comp>]
+  // The marker is replaced by a component labelled with its symbol when the
+  // occurrence is shown. A component with a class is marked by the label of
+  // its class element. One without a class is marked by a sequence that
+  // starts with metadata; the body cannot carry the marker itself, because
+  // a show rule cannot replace an element's label.
+  if class == none [#[#metadata(none)#body]<denote-comp>]
+  else [#math.class(class, body)<denote-comp-class>]
 }
 
 #let _symbol-elem = $+$.body.func()
@@ -29,26 +35,18 @@
   let id = decl.id
   let comp-label = label("denote:" + id)
   let names = range(decl.arity).map(arg-name)
-  // Turn a `<denote-comp>` marker into a component labelled with its symbol.
-  let resolve-pdf = it => {
-    let ch = it.children
-    let cls = ch.first().value
-    let body = ch.slice(1).join()
-    if cls != none { body = math.class(cls, body) }
-    [#body#comp-label]
-  }
+  // Turn a component marker into a component labelled with its symbol.
+  let resolve-pdf = it => [#it.children.slice(1).join()#comp-label]
+  let resolve-class = it => [#math.class(it.class, it.body)#comp-label]
+  let comp-attrs = ("data-denote-comp": id)
+  // A lone operator in a wrapper loses its spacing; only wrap it when
+  // `math.class` can restore that spacing.
   let resolve-html = it => {
-    let ch = it.children
-    let cls = ch.first().value
-    let body = ch.slice(1).join()
-    // A lone operator in a wrapper loses its spacing; only wrap it when
-    // `math.class` can restore that spacing.
-    if cls != none or body.func() != _symbol-elem {
-      body = html.elem("mrow", attrs: ("data-denote-comp": id), body)
-    }
-    if cls != none { body = math.class(cls, body) }
-    [#body#comp-label]
+    let body = it.children.slice(1).join()
+    if body.func() == _symbol-elem [#body#comp-label]
+    else [#html.elem("mrow", attrs: comp-attrs, body)#comp-label]
   }
+  let resolve-html-class = it => [#math.class(it.class, html.elem("mrow", attrs: comp-attrs, it.body))#comp-label]
   // The intent attribute of an occurrence, or none.
   let intent = {
     let it = decl.intent
@@ -67,7 +65,9 @@
     else { range(decl.arity).map(_ => decl.bracket != false) }
   (
     resolve-pdf: resolve-pdf,
+    resolve-class: resolve-class,
     resolve-html: resolve-html,
+    resolve-html-class: resolve-html-class,
     attrs: attrs,
     arg-attrs: names.map(n => (arg: n, "data-denote-arg": n)),
     bracket: bracket,
@@ -118,6 +118,8 @@
     args: structure,
     speech: speech,
   )
+  let pdf = unwrap((decl.notation)(..shown))
+  if decl.arity == 0 { pdf = comp(pdf) }
   let body = context {
     if target() == "html" {
       let wrapped = ()
@@ -125,12 +127,12 @@
       let n = unwrap((decl.notation)(..wrapped))
       if decl.arity == 0 { n = comp(n) }
       show <denote-comp>: prep.resolve-html
+      show <denote-comp-class>: prep.resolve-html-class
       html.elem("mrow", attrs: prep.attrs, n)
     } else {
-      let n = unwrap((decl.notation)(..shown))
-      if decl.arity == 0 { n = comp(n) }
       show <denote-comp>: prep.resolve-pdf
-      n
+      show <denote-comp-class>: prep.resolve-class
+      pdf
     }
   }
   if decl.class != none { body = math.class(decl.class, body) }

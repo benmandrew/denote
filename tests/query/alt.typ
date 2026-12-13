@@ -6,4 +6,5 @@
 #deq($ nle(ndiv(a, nadd(b, c)), vx) $)
 #deq($ fapp(fcomp(f, g), vx) $)
 #deq($ x^2 + frac(1, 2) $)
+#deq($ gop(a, b), quad gid. $)
 #deq(math.equation(alt: "kept as written", $gop(a, b)$))

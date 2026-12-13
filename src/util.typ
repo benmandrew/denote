@@ -36,7 +36,9 @@
   }
   if f == math.frac { return speak(c.num) + " over " + speak(c.denom) }
   if c.has("children") {
-    return c.children.map(speak).filter(s => s != "").join(" ", default: "")
+    let s = c.children.map(speak).filter(s => s != "").join(" ", default: "")
+    // No space before punctuation: "a = b," instead of "a = b ,".
+    return s.replace(regex("\s+([,.;:!?])"), m => m.captures.first())
   }
   if c.has("text") and type(c.text) == str { return c.text }
   if c.has("body") { return speak(c.body) }

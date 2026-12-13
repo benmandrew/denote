@@ -42,6 +42,11 @@
   let comp-attrs = ("data-denote-comp": id)
   // A lone operator in a wrapper loses its spacing; only wrap it when
   // `math.class` can restore that spacing.
+  let wrap-html = body => {
+    if type(body) != content { body = [#body] }
+    if body.func() == _symbol-elem [#body#comp-label]
+    else [#html.elem("mrow", attrs: comp-attrs, body)#comp-label]
+  }
   let resolve-html = it => {
     let body = it.children.slice(1).join()
     if body.func() == _symbol-elem [#body#comp-label]
@@ -68,6 +73,8 @@
     resolve-pdf: resolve-pdf,
     resolve-class: resolve-class,
     resolve-html: resolve-html,
+    wrap-html: wrap-html,
+    comp-label: comp-label,
     resolve-html-class: resolve-html-class,
     attrs: attrs,
     arg-attrs: names.map(n => (arg: n, "data-denote-arg": n)),
@@ -79,7 +86,9 @@
 // The notation of an occurrence for paged export.
 #let _show-pdf(decl, prep, shown) = {
   let n = unwrap((decl.notation)(..shown))
-  if decl.arity == 0 { n = comp(n) }
+  // The notation of a symbol without arguments is all component. It is
+  // labelled here, once, rather than by a show rule at every placement.
+  if decl.arity == 0 { n = [#n#prep.comp-label] }
   show <denote-comp>: prep.resolve-pdf
   show <denote-comp-class>: prep.resolve-class
   n
@@ -136,7 +145,7 @@
         wrapped.push(html.elem("mrow", attrs: attrs, if type(x) == content { x } else { [#x] }))
       }
       let n = unwrap((decl.notation)(..wrapped))
-      if decl.arity == 0 { n = comp(n) }
+      if decl.arity == 0 { n = (prep.wrap-html)(n) }
       show <denote-comp>: prep.resolve-html
       show <denote-comp-class>: prep.resolve-html-class
       html.elem("mrow", attrs: prep.attrs, n)

@@ -1,0 +1,12 @@
+[package]
+name = "denote"
+version = "0.1.0"
+entrypoint = "lib.typ"
+authors = ["benmandrew"]
+license = "MIT"
+description = "Semantic maths markup: symbols with an identity separate from their notation, for highlighting, linking, alt text and MathML intent."
+keywords = ["semantic", "math", "accessibility", "mathml", "intent", "alt text", "stex"]
+categories = ["model", "utility"]
+disciplines = ["mathematics", "computer-science"]
+compiler = "0.15.1"
+exclude = ["spikes", "tests", "PLAN.md", "CLAUDE.md", "findings.md", ".gitignore"]

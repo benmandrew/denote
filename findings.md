@@ -241,7 +241,12 @@ Distinct alt texts in one block still cost the square of their number, because o
 
 - *Symbol arguments in alt text.* `nadd(alpha, b)` gave the alt text `symbol("α") plus b`, and `arrow.r` printed every variant of the arrow: in maths a symbol argument is a `symbol` value, not content, and `speak` fell back to `repr`. Fixed; `tests/query/alt.typ` covers it.
 - *A component as the base of a subscript* is not layout-neutral when the glyph has an italic correction: `#comp($P$)_(#a)` moves the subscript 2.64 pt to the right (`spikes/fuzz/script-base.typ`). A label alone does it, so any per-symbol label on a script base has the same effect. Open.
+- *A large operator as a component* loses its limits in HTML: `#comp($sum$)_(#a)^(#b)` gives `<msubsup>` instead of `<munderover>` (`spikes/fuzz/limits.typ`). Open.
 - *Scripts on an argument that already has scripts* are not merged in HTML: `ginv(x_1)` gives `<msup>` around `<msub>` where hand-written `x_1^(-1)` gives `<msubsup>` (`spikes/fuzz/nested-scripts.typ`). The `arg` wrapper causes it, and the intent needs that wrapper. PDF is not affected. Not checked in a browser. Open.
+- *Scripts on an occurrence that has scripts* are not merged in PDF either: `sub(ginv(a), a)` sets `(a^(-1))_a` where `a^(-1)_a` sets one attachment, because the occurrence's `metadata` stops the merge (`spikes/fuzz/nested-scripts-pdf.typ`). Open.
+- *Wrappers hide neighbours from Typst's HTML spacing.* `nneg(sin(a))` loses the 1/6 em that Typst writes as the `lspace` of `sin` after a minus, a shift of 2.66 px in Chrome 158 and Firefox 153 (`spikes/fuzz/large-argument.typ`). In script style a text argument loses the 0.2222 em gap of a neighbouring space (`spikes/fuzz/text-in-script.typ`), and content under `overline` loses `math-shift: compact` when it is a single wrapper (`spikes/fuzz/cramped-wrapper.typ`). PDF is the same in all three. Open; a Typst option to resolve an `html.elem` body in its parent's list would fix them.
+- *Typst bug, `(-"t")` in HTML.* Typst writes no `form` on the minus, and MathML Core makes the bracketed row infix, which Firefox 153 draws as `( −t )` (`spikes/html/prefix-form-text.typ`). It affects hand-written maths too. `denote`'s wrapper changes the row, so the spacing checker reports `nneg(#"t")` in brackets. See the recommendations below.
+- *The spacing checker* now passes inherited `style` properties from a removed wrapper to its children, and ignores `math-shift` where no superscript is below it (MathML Core, "The math-shift property"). Both rules come from the spec; the 2026-12-13 browser calibration did not cover them.
 - *MathCAT* fails on an intent read by its generic rule whose last argument is a constant (`spikes/intent/constant-argument.typ`); see the recommendations below.
 
 ## Upstream recommendations for Ben
@@ -257,6 +262,7 @@ These are suggestions only; nothing was filed.
 - Tytanic #200 and #267: HTML tests and `--features`.
 - Tinymist: hover and definition for namespaced calls in maths (`group.op(…)`).
 - New Typst issue: keep a glyph's italic correction when it is the base of a subscript but carries a label or sits next to `metadata` (`spikes/fuzz/script-base.typ`). Without this, no introspectable marker on a script base is layout-neutral.
+- New Typst issue: in HTML export, a prefix operator before text inside brackets, such as `(-"t")`, gets no `form`, so browsers that follow MathML Core give it infix spacing. Reproducer and draft text: `spikes/html/prefix-form-text.typ` and `spikes/html/typst-issue-prefix-form.md`. Searched on 2026-12-13: no duplicate.
 - New MathCAT issue: MathCAT 0.7.8 and `main` (a9a81c0) fail with "as_element: internal error" when the last argument of an intent read by the generic rule is a constant, so `pair(a, gid)` gets no speech. Reproducer and draft text: `spikes/intent/constant-argument.*` and `spikes/intent/mathcat-issue.md`. Searched on 2026-12-13: no open or closed issue reports it.
 
 ## Open questions and decisions

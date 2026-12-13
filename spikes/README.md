@@ -31,6 +31,7 @@ Compile with `typst compile --features html --format html`.
 - `elem-in-math.typ`: `html.elem` inside maths passes `intent` through; `html.elem("mo", …)` nests `<mo>` in `<mo>`.
 - `component-spacing.typ`: a wrapped component loses its operator spacing; `math.class` restores it as `<mspace>`.
 - `operator-forms.typ`: which operators Typst gives explicit spacing, and which it leaves to the browser.
+- `prefix-form-text.typ`: plain Typst, a Typst bug. `$ (-"t") $` gives `<mrow><mo>(</mo><mrow><mo>−</mo><mtext>t</mtext></mrow><mo>)</mo></mrow>` with no `form` on the minus. MathML Core counts `<mtext>` as space-like, so the inner `<mrow>` is an embellished operator between the brackets, and so infix. Firefox 153 draws `( −t )`, with 8.89 px on each side at 40 px; the PDF and Chrome 158 draw `(−t)`. `handle_fenced` (`crates/typst-html/src/mathml.rs:1047`) skips the embellished-operator handling of `handle_realized` (line 559). Draft issue: `typst-issue-prefix-form.md`; no duplicate found on 2026-12-13.
 - `check_spacing.py`, `spacing-ref.typ`, `spacing-denote.typ`: prototype of the browser-free spacing checker. Expected result: equation 0 (`∘` with `math.class`) is equivalent; equations 1 and 2 (`+`) differ, because the prototype has no operator dictionary yet and a wrapped `+` gets `form="prefix"`. The package checker, `tests/tools/check_spacing.py`, has the dictionary: on the same pair it reports only equation 2 (a wrapped `+` with no class), and Firefox 153 and Chrome 158 agree (`tests/README.md`, calibration).
 
 ## `stable/`: semantic output without experimental features
@@ -89,7 +90,12 @@ See `../findings.md` for the results.
 
 ## `fuzz/`: found by the property-based tests
 
-Run with Typst 0.15.1; `compare.py` reads the PDF pages written by `run.sh`.
+Run with Typst 0.15.1; `compare.py` and `same.py` read the PDF pages written by `run.sh`.
 
 - `script-base.typ`: a label or `metadata` on the base of a subscript moves the subscript when the base glyph has an italic correction. `P_e` with a labelled `P` is 17.391 pt wide instead of 14.751 pt; `metadata` beside `P` gives 16.280 pt, and `comp($P$)` gives the same as the label. `x_e` and `P^e` are unchanged. Typst shifts a subscript left by the base's italic correction (`crates/typst-layout/src/math/scripts.rs:222-227`), and a base that is not a single glyph is a frame whose italic correction is zero (`math/fragment/mod.rs:244`). So a component that is the base of a subscript, such as `#comp($P$)_(#a)`, is not layout-neutral.
 - `nested-scripts.typ`: in HTML, `x_1^(-1)` and a plain function `plain(x_1)` with `plain(a) = $#a^(-1)$` both give `<msubsup>`, because Typst merges the scripts. `ginv(x_1)` gives `<msup>` around `<mrow arg="a"><msub>…`, because the `arg` wrapper stops the merge, and the spacing checker reports the pair as different. PDF output is the same for all three.
+- `nested-scripts-pdf.typ`: when the script base is an occurrence that has its own scripts, PDF is affected too. By hand `a^(-1)_a` sets one attachment; `sub(ginv(a), a)` sets `(a^(-1))_a`, because the occurrence's `metadata` stops Typst merging the scripts.
+- `large-argument.typ`: in HTML, `-sin(a)` gives `sin` `lspace="0.1667em"`, the gap Typst puts between a normal atom and a large operator. In `nneg(sin(a))` the `<mrow arg>` wrapper hides the minus from `sin`, which gets `lspace="0em"`. Chrome 158 and Firefox 153 move the glyphs by 2.66 px. PDF is the same.
+- `text-in-script.typ`: in script style, a space next to text is a 0.2222 em gap: `x_(a compose #"t")` and `x_(a compose#"t")` differ. `x_(gop(a, #"t"))` has the gap in PDF but not in HTML, where the space is next to the `<mrow arg>` wrapper, not the text.
+- `cramped-wrapper.typ`: plain Typst. Typst ignores `overline` in MathML export, but marks its content `style="math-shift: compact"`, which lowers superscripts. When the content is a single `html.elem` the style is lost. A `denote` argument is such a wrapper, so `x^2` under `overline(#a)` sits higher than by hand.
+- `limits.typ`: in HTML, `sum_(i)^(n) x` gives `<munderover>`, but a symbol whose notation is `#comp($sum$)_(#a)^(#b) #c` gives `<msubsup>`: Typst decides limits from the base, and the component wrapper hides the operator. The PDF differs too, through the italic correction of `script-base.typ`.

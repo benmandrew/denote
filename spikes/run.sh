@@ -39,6 +39,26 @@ python3 -I fuzz/compare.py "$out"
 echo "== fuzz: nested scripts in HTML (expected: msubsup, msubsup, then msup around msub)"
 typst compile --root .. --features html --format html fuzz/nested-scripts.typ "$out/ns.html" 2>/dev/null
 grep -o '<math[^>]*><[a-z]*\( [^>]*\)\?><[a-z]*\( [^>]*\)\?>' "$out/ns.html"
+echo "== fuzz: nested scripts in PDF (expected: differs)"
+for v in ref denote; do typst compile --root .. --input v=$v fuzz/nested-scripts-pdf.typ "$out/nsp-$v.pdf"; done
+python3 -I fuzz/same.py "$out/nsp-ref.pdf" "$out/nsp-denote.pdf"
+echo "== fuzz: large operator as argument in HTML (expected: sin lspace 0.1667em, then 0em)"
+typst compile --root .. --features html --format html fuzz/large-argument.typ "$out/la.html" 2>/dev/null
+grep -o '<mo[^>]*>sin</mo>' "$out/la.html"
+echo "== fuzz: cramped style lost on a single wrapper (expected: 3, 0, then 3 math-shift styles)"
+typst compile --root .. --features html --format html fuzz/cramped-wrapper.typ "$out/cw.html" 2>/dev/null
+grep -o '<math.*</math>' "$out/cw.html" | sed 's|</math>|</math>\n|g' | grep '<math' | while read -r m; do printf '%s\n' "$m" | grep -o 'math-shift' | wc -l | tr -d ' '; done
+echo "== html: prefix operator before text in brackets (expected: inner <mo>−</mo> with no form, before mtext)"
+typst compile --features html --format html html/prefix-form-text.typ "$out/pf.html" 2>/dev/null
+grep -o '<mrow><mo>−</mo><mtext>t</mtext></mrow>' "$out/pf.html"
+echo "== fuzz: text in a script (expected: spaced vs tight differs, spaced vs denote same; HTML mspace only in the first)"
+for v in spaced tight denote; do
+  typst compile --root .. --input v=$v fuzz/text-in-script.typ "$out/tis-$v.pdf"
+  typst compile --root .. --features html --format html --input v=$v fuzz/text-in-script.typ "$out/tis-$v.html" 2>/dev/null
+  echo "$v: $(grep -c '<mspace' "$out/tis-$v.html") mspace"
+done
+python3 -I fuzz/same.py "$out/tis-spaced.pdf" "$out/tis-tight.pdf"
+python3 -I fuzz/same.py "$out/tis-spaced.pdf" "$out/tis-denote.pdf"
 echo "== phase2: dictionary call (expected: error, then ok)"
 typst compile phase2/dict-call.typ "$out/d.pdf" 2>&1 | head -1
 typst compile phase2/dict-call-parens.typ "$out/e.pdf" && echo "dict-call-parens: ok"

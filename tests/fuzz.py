@@ -508,6 +508,45 @@ def prefix_text(t):
                for n in walk(t))
 
 
+def script_positions(sym, i, script):
+    """Whether argument i of sym is in script style, given its parent's style.
+    Fraction parts reach script style when fractions nest."""
+    return script or bool(re.search(r"[_^]\(\{%d\}\)" % i, sym.shape.notation)) \
+        or sym.shape.key in ("frac", "binom")
+
+
+def large_after_component(t, script=False):
+    """In script style, an argument that follows a component starts with a
+    large operator. Typst gives `x_(a compose sin(a))` a 1/6 em gap as the
+    lspace of sin, which the HTML argument wrapper hides; display style has
+    no gap (spikes/fuzz/large-argument.typ)."""
+    if t[0] == "leaf":
+        return False
+    sym, kids = t[1], t[2]
+    for i, k in enumerate(kids):
+        if script and re.search(r"#comp\([^)]*\)\s*\{%d\}" % i, sym.shape.notation) \
+                and starts_large(k) and not brackets(sym, i, k):
+            return True
+        if large_after_component(k, script_positions(sym, i, script)):
+            return True
+    return False
+
+
+def text_before_bracket(t, script=False):
+    """In script style, text is directly before a `]` component. Typst lays
+    out text before a literal `]` wider than before the same glyph in content,
+    so the component moves it, in PDF (spikes/fuzz/text-bracket.typ)."""
+    if t[0] == "leaf":
+        return False
+    sym, kids = t[1], t[2]
+    for i, k in enumerate(kids):
+        if script and k[1] == '#"t"' and re.search(r"\{%d\} #comp\(\$\]\$\)" % i, sym.shape.notation):
+            return True
+        if text_before_bracket(k, script_positions(sym, i, script)):
+            return True
+    return False
+
+
 def text_in_script(t, script=False):
     """Text is next to a space inside a script or a fraction. In script style Typst keeps the
     space as a 0.2222 em gap in HTML, but the argument wrapper means the space
@@ -517,9 +556,7 @@ def text_in_script(t, script=False):
         return False
     sym, kids = t[1], t[2]
     for i, k in enumerate(kids):
-        # Fraction parts reach script style when fractions nest.
-        in_script = script or bool(re.search(r"[_^]\(\{%d\}\)" % i, sym.shape.notation)) \
-            or sym.shape.key in ("frac", "binom")
+        in_script = script_positions(sym, i, script)
         if in_script and k[1] == '#"t"' and re.search(r" \{%d\}|\{%d\} " % (i, i), sym.shape.notation):
             return True
         if text_in_script(k, in_script):
@@ -684,7 +721,7 @@ def run_checks(src, batch):
     show = lambda i: f"equation {i}: {denote_source(batch[i])}  (by hand: {ref_source(batch[i])})"  # noqa: E731
 
     skip = [i for i, t in enumerate(batch) if component_subscript_base(t) or occurrence_subscript_base(t)
-            or occurrence_script_base(t)]
+            or occurrence_script_base(t) or text_before_bracket(t)]
     jobs = {
         "ref": POOL.submit(compile_pdf, src, "ref", skip=skip),
         "den": POOL.submit(compile_pdf, src, "denote", skip=skip),
@@ -747,7 +784,8 @@ def run_checks(src, batch):
     ok, lines = spacing.result()
     report = "\n".join(lines)
     flagged = {int(i) for i in re.findall(r"^eq (\d+): (?!note)", report, re.M)}
-    known = (nested_scripts, component_limits, large_after_prefix, prefix_text, text_in_script, cramped_wrapper)
+    known = (nested_scripts, component_limits, large_after_prefix, large_after_component, prefix_text,
+             text_in_script, cramped_wrapper)
     unknown = [i for i in flagged if not any(f(batch[i]) for f in known)]
     assert ok or (flagged and not unknown), "spacing checker:\n" + report + "".join("\n" + show(i) for i in unknown)
     if mathcat_error:

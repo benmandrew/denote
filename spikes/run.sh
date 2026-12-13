@@ -48,7 +48,7 @@ grep -o '<math[^>]*><[a-z]*\( [^>]*\)\?><[a-z]*\( [^>]*\)\?>' "$out/ns.html"
 echo "== fuzz: nested scripts in PDF (expected: differs)"
 for v in ref denote; do typst compile --root .. --input v=$v fuzz/nested-scripts-pdf.typ "$out/nsp-$v.pdf"; done
 python3 -I fuzz/same.py "$out/nsp-ref.pdf" "$out/nsp-denote.pdf"
-echo "== fuzz: large operator as argument in HTML (expected: sin lspace 0.1667em, then 0em)"
+echo "== fuzz: large operator as argument in HTML (expected: sin lspace 0.1667em, 0em, 0.1667em, 0em, 0em, 0em)"
 typst compile --root .. --features html --format html fuzz/large-argument.typ "$out/la.html" 2>/dev/null
 grep -o '<mo[^>]*>sin</mo>' "$out/la.html"
 echo "== fuzz: cramped style lost on a single wrapper (expected: 3, 0, then 3 math-shift styles)"
@@ -65,6 +65,11 @@ for v in spaced tight denote; do
 done
 python3 -I fuzz/same.py "$out/tis-spaced.pdf" "$out/tis-tight.pdf"
 python3 -I fuzz/same.py "$out/tis-spaced.pdf" "$out/tis-denote.pdf"
+echo "== fuzz: text before ] in script style (expected: script differs; display, letter and bar same)"
+for k in script display letter bar; do
+  for n in literal symbol; do typst compile --input v=$k-$n fuzz/text-bracket.typ "$out/tb-$k-$n.pdf"; done
+  python3 -I fuzz/same.py "$out/tb-$k-literal.pdf" "$out/tb-$k-symbol.pdf"
+done
 echo "== fuzz: precedence tables that print two terms alike (expected: same, same, same)"
 for k in assoc unary tight; do
   for n in 1 2; do typst compile --root .. --input v=$k-$n fuzz/incoherent-prec.typ "$out/ip-$k-$n.pdf"; done

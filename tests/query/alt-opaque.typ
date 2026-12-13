@@ -8,3 +8,5 @@ Outside $gop(a, b)$.
 #table(columns: 2, $fcomp(f, g)$, [cell])
 #grid(columns: 2, $ginv(gop(a, b))$)
 #context [$gop(a, b)$ again]
+#context [$ginv(a)$, $ginv(a)$, $gop(a, b)$ and #math.equation(alt: "explicit", $ginv(a)$)]
+#table(table.header($nadd(a, b)$), $vx$, table.footer($ginv(b)$))

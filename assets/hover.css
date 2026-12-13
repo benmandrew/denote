@@ -1,0 +1,4 @@
+/* denote: highlight every occurrence of a symbol while one of them is hovered.
+   Opt-in; include with `#hover-assets()` or copy into your own stylesheet. */
+math [data-denote-symbol] { transition: background-color 0.1s; }
+math .denote-hover { background-color: rgba(255, 200, 0, 0.35); border-radius: 2px; }

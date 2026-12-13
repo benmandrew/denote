@@ -37,8 +37,11 @@
   if f == math.frac { return speak(c.num) + " over " + speak(c.denom) }
   if c.has("children") {
     let s = c.children.map(speak).filter(s => s != "").join(" ", default: "")
-    // No space before punctuation: "a = b," instead of "a = b ,".
-    return s.replace(regex("\s+([,.;:!?])"), m => m.captures.first())
+    // No space before punctuation or a closing bracket, and none after an
+    // opening bracket: "-(a plus b)," instead of "- ( a plus b ) ,".
+    return s
+      .replace(regex("\s+([,.;:!?)\]}])"), m => m.captures.first())
+      .replace(regex("([(\[{])\s+"), m => m.captures.first())
   }
   if c.has("text") and type(c.text) == str { return c.text }
   if c.has("body") { return speak(c.body) }

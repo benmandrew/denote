@@ -67,7 +67,7 @@ An intent reference reads only the subtree that carries `arg`, so brackets outsi
 - 2 `nadd(a, bar(b))`: fails
 - 3 `ginv(bar(a))`: "a inverse"
 
-`nested-arg.mathml`: equations 0 to 4 and 7 fail, 5 and 6 are read. Equation 6 is read because the inner `arg` has the same name as the outer one. The draft issue does not cover this failure yet.
+`nested-arg.mathml`: equations 0 to 4 and 7 fail, 5 and 6 are read. Equation 6 is read because the inner `arg` has the same name as the outer one. A build of `main` at a9a81c0 that prints its errors gives "intent arg '$a' not found": canonicalisation merges the two rows and keeps only the inner `arg`. This is a different bug from the first, which fails in `as_element`. With `IntentErrorRecovery: IgnoreIntent` MathCAT reads the expression without the intent. `mathcat-issue-nested-arg.md` is a draft bug report; it is not filed.
 
 ## `phase1/`: Phase 1 investigation
 

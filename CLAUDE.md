@@ -29,5 +29,6 @@ A Typst package that gives mathematical symbols a semantic identity separate fro
 ## Tests
 
 - Run `python3 -I tests/run.py` from the repository root; `--update` rewrites expected outputs, and a word after the options filters by path. @tests/README.md describes each kind of test.
-- Speech tests need MathCAT: set `MATHCAT` and `MATHCAT_RULES` (install steps in `tests/README.md`). Without them they are skipped.
+- Run tests in `nix develop` (`flake.nix`): it pins Typst, Python with Hypothesis, and MathCAT. Without Hypothesis or MathCAT their tests fail unless `--skip-missing` is passed.
+- `tests/fuzz.py` is the property-based test; `run.py` runs a fixed 20 examples, and `tests/fuzz.py --examples N` searches further.
 - Repeat the browser calibration in `tests/README.md` whenever the Typst version changes.

@@ -1,10 +1,12 @@
-"""Test runner for denote. Standard library only.
+"""Test runner for denote.
 
-Usage (from the repository root):
-    python3 -I tests/run.py [--update] [filter]
+Usage (from the repository root, in `nix develop`):
+    python3 -I tests/run.py [--update] [--skip-missing] [filter]
 
-Needs Typst 0.15.1 on PATH. Speech tests run only when MATHCAT (path to
-MathCAT's mathml2text) and MATHCAT_RULES (its Rules directory) are set.
+Needs Typst 0.15.1 on PATH, Hypothesis for the property tests, and MATHCAT
+(path to MathCAT's mathml2text) and MATHCAT_RULES (its Rules directory) for
+the speech tests. `nix develop` provides all of them. Without them those
+tests fail; --skip-missing skips them instead.
 --update rewrites expected outputs (MathML, query results, PNGs, speech)
 instead of comparing; review the diff before committing.
 """
@@ -19,13 +21,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "tests"
 sys.path.insert(0, str(TESTS / "tools"))
+sys.path.insert(0, str(TESTS))
 from compare import pdf_content_streams, png_difference  # noqa: E402  # pyright: ignore[reportMissingImports]
 
 TYPST_VERSION = "0.15.1"
 UPDATE = "--update" in sys.argv
+SKIP_MISSING = "--skip-missing" in sys.argv
+FUZZ_EXAMPLES = 20
 FILTER = next((a for a in sys.argv[1:] if not a.startswith("--")), "")
 TMP = Path(tempfile.mkdtemp(prefix="denote-tests-"))
 results = {"pass": 0, "fail": 0, "skip": 0}
+
+
+def missing(name, detail):
+    """A tool the test needs is not installed: fail, or skip with --skip-missing."""
+    report(name, None if SKIP_MISSING else False, detail + " (run in `nix develop`, or pass --skip-missing)")
 
 
 def report(name, ok, detail=""):
@@ -169,7 +179,7 @@ def speech(src):
     name = f"speech   {src.relative_to(ROOT)}"
     tool, rules = os.environ.get("MATHCAT"), os.environ.get("MATHCAT_RULES")
     if not tool or not rules:
-        report(name, None, "set MATHCAT and MATHCAT_RULES to run")
+        missing(name, "MATHCAT and MATHCAT_RULES are not set")
         return
     out = html(src, TMP / "speech.html")
     lines = []
@@ -178,6 +188,26 @@ def speech(src):
         r = subprocess.run([tool, "-r", rules, "--mathml", m], capture_output=True, text=True)
         lines.append((r.stdout.strip().splitlines() or [""])[-1])
     expect_file(name, src.with_suffix(".txt"), "\n".join(lines) + "\n")
+
+
+def fuzz():
+    """Property-based tests (tests/fuzz.py), with a fixed sequence of examples."""
+    name = f"fuzz     tests/fuzz.py ({FUZZ_EXAMPLES} examples)"
+    try:
+        import fuzz as f  # pyright: ignore[reportMissingImports]
+    except ImportError:
+        missing(name, "Hypothesis is not installed")
+        return
+    if not (os.environ.get("MATHCAT") and os.environ.get("MATHCAT_RULES")):
+        if not SKIP_MISSING:
+            missing(name, "MATHCAT and MATHCAT_RULES are not set")
+            return
+        name += ", without MathCAT"
+    try:
+        f.run(FUZZ_EXAMPLES, derandomize=True, database=False)
+        report(name, True)
+    except Exception as e:  # Hypothesis raises the (shrunk) failure, or a group of them
+        report(name, False, f"{type(e).__name__}: {str(e)[:2000]}\n      document: tests/.tmp/fuzz/failure.typ")
 
 
 def main():
@@ -197,10 +227,12 @@ def main():
     for f in files("snapshots"):
         for flags in PAGED_FLAGS:
             snapshot(f, flags)
-    for f in files("ua1") + [p for p in sorted((ROOT / "examples").glob("*.typ")) if FILTER in str(p)]:
+    for f in files("ua1") + [p for p in sorted((ROOT / "examples").glob("*.typ")) if FILTER in str(p.relative_to(ROOT))]:
         ua1(f)
     for f in files("speech"):
         speech(f)
+    if FILTER in "tests/fuzz.py":
+        fuzz()
     print(f"{results['pass']} passed, {results['fail']} failed, {results['skip']} skipped")
     sys.exit(1 if results["fail"] else 0)
 

@@ -128,4 +128,4 @@ python3 -I tests/run.py            # all tests
 python3 -I tests/run.py --update   # rewrite expected outputs; review the diff
 ```
 
-The runner needs Typst 0.15.1 and Python 3. Speech tests run when `MATHCAT` and `MATHCAT_RULES` point to MathCAT's `mathml2text` and its `Rules` folder. `tests/README.md` describes each kind of test and the browser calibration of the spacing checker.
+The runner needs Typst 0.15.1, Python 3 with Hypothesis, and MathCAT's `mathml2text` and `Rules` folder in `MATHCAT` and `MATHCAT_RULES`. `nix develop` provides all of them; `--skip-missing` skips the tests whose tools are missing. `tests/README.md` describes each kind of test and the browser calibration of the spacing checker.

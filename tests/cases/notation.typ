@@ -12,6 +12,7 @@
 #pair($ a + (b + c) $, $ nadd(a, nadd(b, c)) $)
 #pair($ x + a + b $, $ x + nadd(a, b) $)
 #pair($ -a + b $, $ -nadd(a, b) $)
+#pair($ - #"t" $, $ nneg(#"t") $)
 #pair($ a <= b $, $ nle(a, b) $)
 #pair($ frac(a, b + c) $, $ ndiv(a, nadd(b, c)) $)
 #pair($ f(a + b) $, $ fapp(f, nadd(a, b)) $)

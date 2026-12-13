@@ -13,8 +13,9 @@ For each pair of <math> elements the checker:
    dictionary entry for the operator's form. The form is the explicit `form`
    attribute, else MathML Core's inference from the position of the outermost
    embellished operator among the in-flow, non-space-like children of its row.
-2. Removes every element with a data-denote* attribute (keeping its children),
-   drops intent/arg/data-* attributes, flattens attribute-free <mrow>s, and
+2. Removes every element with a data-denote* attribute (keeping its children,
+   which take on its inherited `style` properties), drops intent/arg/data-*
+   attributes, flattens attribute-free <mrow>s, and
    compares the two sequences of glyphs and gaps.
 3. Checks that every stretchy <mo> sees the same row contents in both trees,
    so that no wrapper separates a bracket from the content it stretches to.
@@ -153,10 +154,10 @@ def operator_info(content, form, explicit):
 
 # --- Form inference and effective spacing ------------------------------------
 
-def space_like(n):
-    if n.tag in ("mtext", "mspace"):
+def space_like(n, text=True):
+    if n.tag == "mspace" or (text and n.tag == "mtext"):
         return True
-    return n.tag in ROWLIKE and all(space_like(k) for k in n.elems())
+    return n.tag in ROWLIKE and all(space_like(k, text) for k in n.elems())
 
 
 def embellished(n):
@@ -178,7 +179,10 @@ def inferred_form(mo):
     parent = e.parent
     if parent is None or parent.tag not in ROWLIKE:
         return "infix"
-    flow = [k for k in parent.elems() if not space_like(k)]
+    # MathML Core counts <mtext> as space-like, but Chrome 158 and Firefox 153
+    # infer prefix form for the <mo> in <mo>−</mo><mtext>t</mtext>
+    # (tests/README.md, calibration), so form inference here skips only <mspace>.
+    flow = [k for k in parent.elems() if not space_like(k, text=False)]
     if len(flow) < 2 or e not in flow:
         return "infix"
     if flow[0] is e:
@@ -212,20 +216,56 @@ def annotate(node):
 
 # --- Normalisation -------------------------------------------------------------
 
-def unwrap(node):
-    """Children of `node` with denote wrappers removed and semantic attributes dropped."""
+# Inherited CSS properties that Typst sets in a `style` attribute (MathML Core
+# "math-shift", "math-style", "math-depth"; CSS Fonts font-feature-settings).
+INHERITED = {"math-shift", "math-style", "math-depth", "font-feature-settings"}
+
+
+def declarations(style):
+    return dict((k.strip(), v.strip()) for k, v in
+                (d.split(":", 1) for d in style.split(";") if ":" in d))
+
+
+def unwrap(node, inherited=None):
+    """Children of `node` with denote wrappers removed and semantic attributes dropped.
+
+    A wrapper's `style` holds inherited properties only, which pass to its
+    children as the browser would (Typst puts `math-shift: compact` on a
+    wrapper under `overline`, and on each child of a hand-written row). A
+    wrapper with any other declaration stays, so that the comparison reports it.
+    """
     out = []
     for k in node.kids:
         if isinstance(k, str):
             out.append(k)
-        elif k.is_wrapper():
-            out += unwrap(k)
-        else:
-            m = Node(k.tag, {a: v for a, v in k.attrs.items()
-                             if a not in ("intent", "arg") and not a.startswith("data-")})
-            m.space, m.kids = k.space, unwrap(k)
-            out.append(m)
+            continue
+        style = declarations(k.attrs.get("style", ""))
+        if k.is_wrapper() and set(style) <= INHERITED:
+            out += unwrap(k, {**(inherited or {}), **style})
+            continue
+        attrs = {a: v for a, v in k.attrs.items() if a not in ("intent", "arg") and not a.startswith("data-")}
+        if inherited:
+            merged = {**inherited, **style}
+            attrs["style"] = "; ".join(f"{d}: {v}" for d, v in sorted(merged.items()))
+        elif "style" in attrs:
+            attrs["style"] = "; ".join(f"{d}: {v}" for d, v in sorted(style.items()))
+        m = Node(k.tag, attrs)
+        m.space, m.kids = k.space, unwrap(k)
+        if "style" in m.attrs and not has_superscript(m):
+            # math-shift only sets how far superscripts are raised (MathML
+            # Core, "The math-shift property"), so it has no effect here.
+            rest = {d: v for d, v in declarations(m.attrs["style"]).items() if d != "math-shift"}
+            if rest:
+                m.attrs["style"] = "; ".join(f"{d}: {v}" for d, v in sorted(rest.items()))
+            else:
+                del m.attrs["style"]
+        out.append(m)
     return out
+
+
+def has_superscript(n):
+    return isinstance(n, Node) and (n.tag in ("msup", "msubsup", "mmultiscripts")
+                                    or any(has_superscript(k) for k in n.kids))
 
 
 def linearise(kids):

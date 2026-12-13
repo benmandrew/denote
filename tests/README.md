@@ -1,6 +1,6 @@
 # Tests
 
-Run `python3 -I tests/run.py` from the repository root. `nix develop` gives a shell with the pinned Typst, Python and MathCAT (see `flake.nix`). A word after the options filters tests by path, for example `python3 -I tests/run.py query`. `--update` rewrites the expected outputs; review the diff before committing it.
+Run `python3 -I tests/run.py` from the repository root, in `nix develop`: the flake gives the pinned Typst, Python with Hypothesis, and MathCAT (see `flake.nix`). Without Hypothesis or MathCAT the tests that need them fail; `--skip-missing` skips them instead. A word after the options filters tests by path, for example `python3 -I tests/run.py query`. `--update` rewrites the expected outputs; review the diff before committing it.
 
 Tytanic is not used: it cannot run HTML tests or pass `--features` ([tytanic#200](https://github.com/typst-community/tytanic/issues/200), [#267](https://github.com/typst-community/tytanic/issues/267)).
 
@@ -14,9 +14,22 @@ Tytanic is not used: it cannot run HTML tests or pass `--features` ([tytanic#200
 | `errors/` | The first line is `// error: TEXT`; compiling must fail with `TEXT` in the message. |
 | `snapshots/` | Styled output at 200 ppi must match `NAME.png` pixel for pixel. |
 | `ua1/` | Must compile with `--pdf-standard ua-1`. `examples/*.typ` are checked the same way. |
-| `speech/` | MathCAT's reading of each equation in the HTML export must match `NAME.txt`. Skipped unless `MATHCAT` and `MATHCAT_RULES` are set. |
+| `speech/` | MathCAT's reading of each equation in the HTML export must match `NAME.txt`. Needs `MATHCAT` and `MATHCAT_RULES`. |
+| `fuzz.py` | Property-based tests with Hypothesis: random symbols and terms, checked against a Python model. See "Property-based tests" below. |
 
 `symbols.typ` declares the symbols the tests share.
+
+## Property-based tests
+
+`tests/fuzz.py` declares random symbols (notation shapes, kinds, intents, speech), builds random terms over them with their tree rotations, and checks each term against a Python model of the notation, the minimal-bracketing rule and the speech. Its docstring lists the six checks: layout against the hand-written form, metadata, alt text, HTML spacing and `intent` structure, MathCAT, and ambiguity.
+
+`run.py` runs 20 examples in a fixed order, so the normal loop is repeatable. For a longer search with fresh examples:
+
+```sh
+nix develop -c python3 -I tests/fuzz.py --examples 500
+```
+
+Hypothesis shrinks a failure to a small example and saves it in `tests/.tmp/hypothesis`, so the next run tries it first. The failing document is `tests/.tmp/fuzz/failure.typ`; compile it with `--input variant=ref`, `denote`, `alt` or `deq`.
 
 ## Why PDF content and not PNG hashes
 
@@ -44,6 +57,7 @@ Results on 2026-12-13, Typst 0.15.1:
 
 - HeadlessChrome 158, `cases/notation.typ` and `cases/styling.typ`: all 19 equation pairs have the same glyph positions (tolerance 0.01 px). This includes arguments wrapped as script bases (`<msup><mrow arg="a"><mi>b</mi></mrow>…`), so the wrapper does not change superscript placement in Chrome.
 - Firefox 153 (headless, screenshot of the verdict page): the same 19 pairs have the same glyph positions.
+- 2026-12-13, after the property-based tests found a false report on `-"t"`: Chrome 158 and Firefox 153 give `<mo>−</mo><mtext>t</mtext>` prefix spacing, although MathML Core counts `<mtext>` as space-like. The checker's form inference now ignores only `<mspace>`. Both browsers find all 20 pairs of `cases/notation.typ` the same, the new `-"t"` pair included.
 - Negative control, `spikes/html/spacing-ref.typ` against `spikes/html/spacing-denote.typ`: both browsers report equation 2 (a wrapped `+` with no class) as different, with glyphs moving by 7.094 px in Chrome and 7.100 px in Firefox. The checker reports the same equation, and finds the classed `+` in equation 1 equivalent, as both browsers do.
 
 ## MathCAT

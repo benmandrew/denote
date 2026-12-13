@@ -68,3 +68,43 @@ def png_difference(a, b):
     if (wa, ha) != (wb, hb):
         return None
     return max((max(abs(x - y) for x, y in zip(p, q)) for p, q in zip(ra, rb) if p != q), default=0)
+
+
+def pdf_pages(path):
+    """(MediaBox, decompressed content) of each page of a Typst PDF, in page order."""
+    data = Path(path).read_bytes()
+
+    def obj(n):
+        m = re.search(rb"(?<!\d)%d 0 obj\s*<<" % n, data)
+        return m.end() - 2
+
+    def dictionary(n):
+        start, depth, i = obj(n), 0, obj(n)
+        while True:
+            if data.startswith(b"<<", i):
+                depth, i = depth + 1, i + 2
+            elif data.startswith(b">>", i):
+                depth, i = depth - 1, i + 2
+                if depth == 0:
+                    return data[start:i], i
+            else:
+                i += 1
+
+    def stream(n):
+        d, end = dictionary(n)
+        m = re.search(rb"/Length\s+(\d+)(\s+0\s+R)?", d)
+        length = int(m.group(1))
+        if m.group(2):
+            length = int(re.search(rb"(?<!\d)%d 0 obj\s*(\d+)" % length, data).group(1))
+        start = re.compile(rb"\s*stream\r?\n").match(data, end).end()
+        raw = data[start:start + length]
+        return zlib.decompress(raw) if b"FlateDecode" in d else raw
+
+    root = re.search(rb"/Type\s*/Pages\b.*?/Kids\s*\[(.*?)\]", data, re.S)
+    pages = []
+    for k in re.findall(rb"(\d+) 0 R", root.group(1)):
+        d, _ = dictionary(int(k))
+        box = re.search(rb"/MediaBox\s*\[(.*?)\]", d).group(1)
+        refs = re.search(rb"/Contents\s*(\[.*?\]|\d+ 0 R)", d).group(1)
+        pages.append((box, b"".join(stream(int(c)) for c in re.findall(rb"(\d+) 0 R", refs))))
+    return pages

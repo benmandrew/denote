@@ -16,7 +16,10 @@ For each pair of <math> elements the checker:
 2. Removes every element with a data-denote* attribute (keeping its children,
    which take on its inherited `style` properties), drops intent/arg/data-*
    attributes, flattens attribute-free <mrow>s, and
-   compares the two sequences of glyphs and gaps.
+   compares the two sequences of glyphs and gaps. A scripted element that is
+   an embellished operator, such as <munderover> with an <mo> base, takes the
+   spacing of its core operator outside it, as a row lays it out (MathML Core
+   "Layout of <mrow>"); the core operator adds none inside.
 3. Checks that every stretchy <mo> sees the same row contents in both trees,
    so that no wrapper separates a bracket from the content it stretches to.
 4. Checks that no wrapper sits where a child-position rule of the user-agent or
@@ -268,7 +271,19 @@ def has_superscript(n):
                                     or any(has_superscript(k) for k in n.kids))
 
 
-def linearise(kids):
+def core_operator(n):
+    """The core <mo> of an embellished operator (MathML Core "Embellished operators")."""
+    if n.tag == "mo":
+        return n
+    ks = n.elems()
+    if n.tag in SCRIPTED:
+        return core_operator(ks[0])
+    return core_operator(next(k for k in ks if not space_like(k)))
+
+
+def linearise(kids, quiet=()):
+    """Glyphs and gaps of a row. `quiet` holds core operators whose spacing
+    their embellished ancestor has already added outside itself."""
     out, gap = [], [0.0]
 
     def flush():
@@ -286,16 +301,25 @@ def linearise(kids):
             elif k.tag == "mspace":
                 gap[0] += em(k.attrs.get("width", "0em"))
             elif k.tag == "mo":
-                l, r, _ = k.space
+                l, r, _ = (0.0, 0.0, None) if k in quiet else k.space
                 gap[0] += l
                 flush()
                 out.append(("mo", k.text()))
                 gap[0] += r
             else:
+                l = r = 0.0
+                inner = quiet
+                if k.tag in SCRIPTED and embellished(k):
+                    core = core_operator(k)
+                    if core not in quiet:
+                        l, r, _ = core.space
+                        inner = (*quiet, core)
+                gap[0] += l
                 flush()
                 attrs = tuple(sorted((a, v) for a, v in k.attrs.items()
                                      if a not in ("form", "lspace", "rspace")))
-                out.append((k.tag, attrs, tuple(linearise(k.kids))))
+                out.append((k.tag, attrs, tuple(linearise(k.kids, inner))))
+                gap[0] += r
     walk(kids)
     flush()
     return out

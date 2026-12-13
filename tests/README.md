@@ -59,6 +59,7 @@ Results on 2026-12-13, Typst 0.15.1:
 - HeadlessChrome 158, `cases/notation.typ` and `cases/styling.typ`: all 19 equation pairs have the same glyph positions (tolerance 0.01 px). This includes arguments wrapped as script bases (`<msup><mrow arg="a"><mi>b</mi></mrow>…`), so the wrapper does not change superscript placement in Chrome.
 - Firefox 153 (headless, screenshot of the verdict page): the same 19 pairs have the same glyph positions.
 - 2026-12-13, after the property-based tests found a false report on `-"t"`: Chrome 158 and Firefox 153 give `<mo>−</mo><mtext>t</mtext>` prefix spacing, although MathML Core counts `<mtext>` as space-like. The checker's form inference now ignores only `<mspace>`. Both browsers find all 20 pairs of `cases/notation.typ` the same, the new `-"t"` pair included.
+- 2026-12-13, after adding `nsum` and the checker rule for embellished operators: Chrome 158 and Firefox 153 find all pairs of `cases/notation.typ` the same, the two `nsum` pairs included. Chrome finds `sum_(i)^(n) (x + 1)` against `nsum(i, n, nadd(x, 1))` different by up to 2.656 px, and so does the checker (`spikes/fuzz/large-before-fence.typ`).
 - Negative control, `spikes/html/spacing-ref.typ` against `spikes/html/spacing-denote.typ`: both browsers report equation 2 (a wrapped `+` with no class) as different, with glyphs moving by 7.094 px in Chrome and 7.100 px in Firefox. The checker reports the same equation, and finds the classed `+` in equation 1 equivalent, as both browsers do.
 
 ## MathCAT

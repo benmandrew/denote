@@ -24,7 +24,7 @@ The parameters of `symdef`:
 - `bracket`: whether compound arguments get brackets. An array gives one boolean per position; use `false` where the notation already delimits the argument, as a fraction does.
 - `class`: the maths class of the whole occurrence, for a symbol whose notation is a lone operator.
 
-Give `class:` to every operator component, such as `comp($+$, class: "binary")` or `comp($<=$, class: "relation")`. In HTML export a component is wrapped in an `<mrow>`, and a wrapped operator only keeps its spacing when its class is given. A single-glyph component without a class is left unwrapped for that reason, so it carries no `data-denote-comp`.
+Give `class:` to every operator component, such as `comp($+$, class: "binary")` or `comp($<=$, class: "relation")`. In HTML export a component is wrapped in an `<mrow>`, and a wrapped operator only keeps its spacing when its class is given. A single-glyph component without a class is left unwrapped for that reason, so it carries no `data-denote-comp`. Give a large operator with limits `class: "large"`, as in `comp($sum$, class: "large")_(#i)^(#n)`: without it the component loses its limits in HTML and the thin space after it in PDF.
 
 Notation functions are called in maths, so their names need at least two letters: Typst typesets a single-letter call such as `f(a)` as text. Bind each symbol to a plain name (`gop`), since Tinymist gives no hover or go-to-definition for namespaced calls such as `group.op(a, b)` in maths.
 
@@ -108,6 +108,7 @@ The `intent` output follows the [MathML 4 intent](https://www.w3.org/TR/mathml4/
 
 - An occurrence with scripts, such as `ginv(a)`, merges with an outer script in PDF only without `--features html`: `ginv(a)_b` lays out as `a^(-1)_b` there, and as `(a^(-1))_b` without brackets with the feature on. In HTML the scripts stay nested elements.
 - Precedence is one number per symbol. A notation that binds differently on its two sides, or a prefix operator inside the right operand (`nsub(a, nneg(b))` renders as $a - -b$), cannot be described more finely.
+- In HTML, a large operator before a bracketed argument, such as `nsum(i, n, nadd(x, 1))`, gets a 1/6 em gap that `sum_(i)^(n) (x + 1)` does not have: the argument's wrapper hides the bracket from Typst.
 - `alt-text` misses equations that a show rule creates; wrap those in `deq`.
 - Typst drops `math.equation(alt:)` in HTML export; there, `intent` carries the semantics.
 - Links are made in PDF export only.

@@ -57,6 +57,21 @@ done
 for v in outside in-base in-script styled labelled styled-attach; do python3 -I fuzz/same.py "$out/sm-ref.pdf" "$out/sm-$v.pdf"; done
 for v in sub-in-base sub-in-script; do python3 -I fuzz/same.py "$out/sm-sub-ref.pdf" "$out/sm-$v.pdf"; done
 python3 -I fuzz/same.py "$out/sm-prime-ref.pdf" "$out/sm-prime.pdf"
+echo "== fuzz: large operator as a component (expected: label, label-outside and comp differ, with msubsup in display; label-inside and comp-large same, with munderover)"
+for v in ref label label-outside label-inside comp comp-large; do
+  typst compile --root .. --input v=$v fuzz/limits.typ "$out/lim-$v.pdf"
+  typst compile --root .. --features html --format html --input v=$v fuzz/limits.typ "$out/lim-$v.html" 2>/dev/null
+done
+for v in label label-outside label-inside comp comp-large; do
+  echo "$(python3 -I fuzz/same.py "$out/lim-ref.pdf" "$out/lim-$v.pdf"), display: $(grep -o '<m\(underover\|subsup\)' "$out/lim-$v.html" | head -1)"
+done
+echo "== fuzz: large operator before a bracket in HTML (expected: same in PDF; ref has no mspace, denote has 0.1666em before the argument)"
+for v in ref denote; do
+  typst compile --root .. --input v=$v fuzz/large-before-fence.typ "$out/lf-$v.pdf"
+  typst compile --root .. --features html --format html --input v=$v fuzz/large-before-fence.typ "$out/lf-$v.html" 2>/dev/null
+done
+python3 -I fuzz/same.py "$out/lf-ref.pdf" "$out/lf-denote.pdf"
+for v in ref denote; do echo "$v: $(grep -o '<mspace width="0.1666[0-9]*em"/><m[a-z]* arg="c"' "$out/lf-$v.html" | head -1)"; done
 echo "== fuzz: large operator as argument in HTML (expected: sin lspace 0.1667em, 0em, 0.1667em, 0em, 0em, 0em)"
 typst compile --root .. --features html --format html fuzz/large-argument.typ "$out/la.html" 2>/dev/null
 grep -o '<mo[^>]*>sin</mo>' "$out/la.html"

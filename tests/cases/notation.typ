@@ -33,3 +33,5 @@
 #pair($ -a + b $, $ nadd(nneg(a), b) $)
 #pair($ -(a + b) $, $ nneg(nadd(a, b)) $)
 #pair($ (a compose b) + c $, $ nadd(gop(a, b), c) $)
+#pair($ sum_(i)^(n) x + 1 $, $ nadd(nsum(i, n, x), 1) $)
+#pair[Inline $sum_(i)^(n) x$.][Inline $nsum(i, n, x)$.]

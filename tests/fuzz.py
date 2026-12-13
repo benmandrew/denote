@@ -99,7 +99,7 @@ SHAPES = (
         Shape("interval", 2, "lr(#comp($[$) {0}, {1} #comp($]$))", "lr([ {0}, {1} ])", tight=True,
               bracket=(False, False)),
         Shape("subscript", 2, "{0}_({1})", "{0}_({1})", tight=True, bracket=(True, False)),
-        Shape("sum", 3, "#comp($sum$)_({0})^({1}) {2}", "sum_({0})^({1}) {2}", bracket=(False, False, True)),
+        Shape("sum", 3, "#comp($sum$, class: \"large\")_({0})^({1}) {2}", "sum_({0})^({1}) {2}", bracket=(False, False, True)),
         Shape("maps", 3, '{0} #comp($:$, class: "relation") {1} #comp($->$, class: "relation") {2}',
               "{0} : {1} -> {2}", bracket=(True, True, True)),
     ]
@@ -459,13 +459,6 @@ def component_subscript_base(t):
     return any(n[0] == "occ" and re.search(r"#comp\(\$[^$]*\$\)_", n[1].shape.notation) for n in walk(t))
 
 
-def component_limits(t):
-    """A large operator with limits is a component, so in HTML the wrapper
-    hides the operator and the limits become scripts (spikes/fuzz/limits.typ)."""
-    return any(n[0] == "occ" and re.search(r"#comp\(\$(sum|product|integral)\$\)[_^]", n[1].shape.notation)
-               for n in walk(t))
-
-
 def occurrence_subscript_base(t):
     """An occurrence is the base of a subscript. Its metadata hides the base
     glyph's maths kerning, as for a component (spikes/fuzz/script-base.typ).
@@ -491,6 +484,26 @@ def starts_large(t):
     if re.match(r"#comp\(\$(sin|gcd|sum)\$", sym.shape.notation):
         return True
     return sym.shape.notation.startswith("{0}") and not brackets(sym, 0, kids[0]) and starts_large(kids[0])
+
+
+def starts_fence(t):
+    """A term starts with an opening bracket: its own, or one that denote
+    adds around it as an argument (checked by the caller)."""
+    if t[0] == "leaf":
+        return False
+    sym, kids = t[1], t[2]
+    if sym.shape.notation.startswith("lr("):
+        return True
+    return sym.shape.notation.startswith("{0}") and (brackets(sym, 0, kids[0]) or starts_fence(kids[0]))
+
+
+def large_before_fence(t):
+    """The summand of a sum starts with an opening bracket. By hand Typst
+    gives the sum `rspace="0em"` before an opening fence; the argument
+    wrapper hides the bracket, and Typst writes a 1/6 em gap instead. PDF is
+    the same (findings.md, "Wrappers hide neighbours")."""
+    return any(n[0] == "occ" and n[1].shape.key == "sum"
+               and (brackets(n[1], 2, n[2][2]) or starts_fence(n[2][2])) for n in walk(t))
 
 
 def large_after_prefix(t):
@@ -801,7 +814,7 @@ def run_checks(src, batch):
     ok, lines = spacing.result()
     report = "\n".join(lines)
     flagged = {int(i) for i in re.findall(r"^eq (\d+): (?!note)", report, re.M)}
-    known = (nested_scripts, component_limits, large_after_prefix, large_after_component, prefix_text,
+    known = (nested_scripts, large_after_prefix, large_before_fence, large_after_component, prefix_text,
              text_in_script, cramped_wrapper)
     unknown = [i for i in flagged if not any(f(batch[i]) for f in known)]
     assert ok or (flagged and not unknown), "spacing checker:\n" + report + "".join("\n" + show(i) for i in unknown)

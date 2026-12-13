@@ -44,6 +44,12 @@
 #let nidx = symdef(num, "idx", args: 2, tight: true, bracket: (true, false),
   notation: (a, b) => $#a _#b$, speech: (a, b) => a + " sub " + b)
 
+// A large operator with limits. With its class the component keeps the
+// operator's limits and spacing as a script base.
+#let nsum = symdef(num, "sum", args: 3, bracket: (false, false, true), prec: 65,
+  notation: (i, n, x) => $#comp($sum$, class: "large")_(#i)^(#n) #x$,
+  speech: (i, n, x) => "the sum from " + i + " to " + n + " of " + x)
+
 #let vx = vardef("x", notation: $x$)
 #let vf = vardef("f", args: 1, tight: true, bracket: (false,),
   notation: x => $#comp($f$) (#x)$,

@@ -15,7 +15,8 @@
 /// - class (str, none): maths class for the component, such as "binary" or
 ///   "relation". Give it for operator components: in HTML export the
 ///   component is wrapped, and the wrapper only keeps operator spacing when
-///   the class is given.
+///   the class is given. Give "large" to a large operator with limits, such
+///   as a sum: without a class it loses its limits as a script base.
 #let comp(body, class: none) = {
   let body = if type(body) == content and body.func() == math.equation { body.body } else { body }
   // The marker is replaced by a component labelled with its symbol when the
@@ -53,6 +54,12 @@
     else [#html.elem("mrow", attrs: comp-attrs, body)#comp-label]
   }
   let resolve-html-class = it => [#math.class(it.class, html.elem("mrow", attrs: comp-attrs, it.body))#comp-label]
+  // A classed component that is a script base has its label inside the
+  // class element: a labelled base is a group, which loses its class and so
+  // its limits and spacing (`spikes/fuzz/limits.typ`). Elsewhere the label
+  // stays outside, where a bracketed script base keeps its height.
+  let base-class-pdf = it => math.class(it.class, [#it.body#comp-label])
+  let base-class-html = it => math.class(it.class, [#html.elem("mrow", attrs: comp-attrs, it.body)#comp-label])
   // The intent attribute of an occurrence, or none.
   let intent = {
     let it = decl.intent
@@ -76,11 +83,49 @@
     wrap-html: wrap-html,
     comp-label: comp-label,
     resolve-html-class: resolve-html-class,
+    base-class-pdf: base-class-pdf,
+    base-class-html: base-class-html,
     attrs: attrs,
     arg-attrs: names.map(n => (arg: n, "data-denote-arg": n)),
     bracket: bracket,
     usage: "denote: " + id + " takes " + str(decl.arity) + " argument(s), got ",
   )
+}
+
+#let _script-keys = ("t", "b", "tr", "br", "tl", "bl")
+#let _sequence = [a#[b]].func()
+
+// Resolve every classed component that is the base of an `attach` in `n`
+// with `f`, or return none if there is none. The walk goes through
+// sequences and `attach` elements only, and skips labelled content, such as
+// occurrences, which have resolved their own. A sequence is rebuilt with its
+// constructor: `join` would merge a labelled child sequence with the
+// children after it.
+#let _bases(n, f) = {
+  if type(n) != content or n.at("label", default: none) != none { return none }
+  let g = n.func()
+  if g == _sequence {
+    let ch = n.children
+    if ch.len() > 0 and ch.first().func() == metadata and ch.first().at("label", default: none) == <denote-occ> { return none }
+    let new = ch.map(x => _bases(x, f))
+    if new.all(x => x == none) { return none }
+    return _sequence(ch.zip(new).map(((x, y)) => if y == none { x } else { y }))
+  }
+  if g != math.attach { return none }
+  let fs = n.fields()
+  let changed = false
+  for (k, v) in fs {
+    let w = if k == "base" and type(v) == content and v.at("label", default: none) == <denote-comp-class> { f(v) }
+      else { _bases(v, f) }
+    if w != none { fs.insert(k, w); changed = true }
+  }
+  if not changed { return none }
+  let base = fs.remove("base")
+  math.attach(base, ..fs)
+}
+#let _resolve-bases(n, f) = {
+  let r = _bases(n, f)
+  if r == none { n } else { r }
 }
 
 // Resolve the component markers in `n` for paged export.
@@ -96,10 +141,8 @@
   // The notation of a symbol without arguments is all component. It is
   // labelled here, once, rather than by a show rule at every placement.
   if decl.arity == 0 { n = [#n#prep.comp-label] }
-  n
+  _resolve-bases(n, prep.base-class-pdf)
 }
-
-#let _script-keys = ("t", "b", "tr", "br", "tl", "bl")
 
 // An `attach` built from its fields; the base is positional.
 #let _attach(fs) = {
@@ -209,7 +252,7 @@
         wrapped.push(html.elem("mrow", attrs: attrs, if type(x) == content { x } else { [#x] }))
       }
       let n = unwrap((decl.notation)(..wrapped))
-      if decl.arity == 0 { n = (prep.wrap-html)(n) }
+      if decl.arity == 0 { n = (prep.wrap-html)(n) } else { n = _resolve-bases(n, prep.base-class-html) }
       show <denote-comp>: prep.resolve-html
       show <denote-comp-class>: prep.resolve-html-class
       html.elem("mrow", attrs: prep.attrs, n)

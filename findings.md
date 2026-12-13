@@ -181,13 +181,29 @@ Input needs the MathML namespace. The rules and binary versions differ by one pa
 
 **Build:**
 
-1. *Symbols* are functions returned by `symbol(id, args:, notation:, speech:, intent:, …)`; a 0-ary symbol is content. Calling a symbol with `denote-meta: true` returns its declaration, so `highlight`, `links` and `declare` accept the symbol itself.
-2. *Modules* are namespaces: `module("algebra/group")` returns `symbol` and `variable` constructors that prefix the identity.
+1. *Symbols* are functions returned by `symdef(ns, name, args:, notation:, speech:, intent:, …)` (renamed in Phase 2, see below); a 0-ary symbol is content. Calling a symbol with `denote-meta: true` returns its declaration, so `highlight`, `links` and `declare` accept the symbol itself.
+2. *Modules* are namespaces: `namespace("algebra/group")` returns a value that `symdef` and `vardef` take as their first argument and use to prefix the identity.
 3. *Occurrences* are `[#metadata(info)<denote-occ>#body]`. `info` holds the identity, kind, arity, argument structure and the finished speech string, so it is JSON-serialisable and alt text needs no lookup.
 4. *Components* are resolved by a show rule scoped to each occurrence, into per-symbol labels `denote:<id>`. Highlighting and linking are show rules on those labels.
 5. *Alt text* comes from `deq(…)` per equation or from a document-level `#show: alt-text` rewrite; the rewrite misses equations inside `context`.
 6. *HTML* runs only under `target() == "html"`. An occurrence is `<mrow intent data-denote-symbol>`, each argument is `<mrow arg data-denote-arg>`, and each component is `<mrow data-denote-comp>`, wrapped in `math.class` when the author gives a class.
 7. *Tests* use a Python standard-library runner. Tytanic cannot run HTML tests or pass `--features` ([tytanic#200](https://github.com/typst-community/tytanic/issues/200), [#267](https://github.com/typst-community/tytanic/issues/267)), and one runner for both targets is simpler.
+
+## Phase 2 discoveries
+
+These came up while building the package, on Typst 0.15.1 unless stated otherwise.
+
+**API names.** `symbol` and `module` are Typst built-in types, so a package function with either name would shadow them in any document that imports `*`. A namespace also cannot hand out constructors as dictionary fields: `group.op(a, b)` fails with "cannot directly call dictionary keys as functions", in maths and in code (`spikes/phase2/dict-call.typ`). The API is therefore `namespace(path)`, `symdef(ns, name, …)` and `vardef(name, ns: …)`.
+
+**Brackets go inside the `arg` wrapper.** MathCAT 0.7.8 reads only the subtree that carries `arg`. With the brackets of `(a ∘ b)⁻¹` outside the wrapper it says "inverse of a composed with b", and with them inside it says "inverse of open paren a composed with b, close paren" (`spikes/intent/bracket-placement.typ`). `denote` puts them inside.
+
+**PNG output is not a reliable layout test.** A zero-size item such as `metadata` in a maths row can shift anti-aliasing in Typst's PNG renderer. On 9 copies of `a ∘ b⁻¹` at 300 ppi, 263 pixels differ by 1/255 while the PDF page content streams are byte-identical (`spikes/layout/png-drift.typ`). The package tests compare PDF content streams and allow 1/255 in PNG.
+
+**Browser calibration.** The spacing checker agrees with Chrome 158 and Firefox 153 on all 19 equation pairs in `tests/cases/` and on the negative control, where a wrapped `+` with no class moves glyphs by 7.094 px in Chrome and 7.100 px in Firefox. Firefox includes an operator's `lspace` and `rspace` in the `<mo>` element box, so the calibration page measures the text of each token with a DOM Range. Script bases wrapped in `<mrow arg>` keep the same superscript position in both browsers. The method and results are in `tests/README.md`.
+
+**Compile time.** 1,000 equations of `gop(a, ginv(b)) = gid` take 123.3 ms to PDF against 92.1 ms by hand, and 108.7 ms to HTML against 30.8 ms by hand. These are means of 10 runs of `hyperfine -N -w 2 -r 10 "typst compile --root ../.. --input variant=ref|denote bench.typ out.pdf"` in `spikes/phase2/`, with `--features html --format html` for HTML.
+
+**Speech text.** MathCAT reads an open concept name from `intent: auto` as words, so `nle` in `tests/symbols.typ`, declared in namespace `arith`, is read as "arith le of …" (`tests/speech/group.txt`, line 5). A notation author who wants good speech should give a core concept name, such as `composed-with`, or a function.
 
 ## Upstream recommendations for Ben
 

@@ -58,6 +58,11 @@ See `../findings.md` for the results.
 - `scoped-comp.typ`: a show rule scoped to each occurrence gives every component its symbol's label, for both nesting orders. Run with `--input mode=ref|denote --input hl=0|1`.
 - `alt-rewrite.typ`: a document-level rewrite that adds alt text to every equation outside `context`; passes `--pdf-standard ua-1`.
 
+## `phase2/`: implementation
+
+- `dict-call.typ`: a function held in a dictionary cannot be called as `group.op(a, b)`, in maths or in code ("cannot directly call dictionary keys as functions"). `dict-call-parens.typ`: `#(group.op)($a$, $b$)` compiles. A namespace therefore cannot hand out constructors as fields, and `denote` uses `symdef(ns, name, …)`.
+- `bench.typ`: compile time of 1,000 equations, `a ∘ b⁻¹ = e` by hand (`--input variant=ref`) or `gop(a, ginv(b)) = gid` through `denote`. Results are in `findings.md`.
+
 ## `tinymist/`: editor support
 
 `client.py` is a minimal Language Server Protocol client that sends hover, definition, completion and signature-help requests for the documents in `work/`. Run with `TINYMIST=<path to tinymist> python3 -I tinymist/client.py`.

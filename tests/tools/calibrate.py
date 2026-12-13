@@ -3,10 +3,14 @@
 Usage: python3 -I calibrate.py ref.html denote.html out.html [--chrome PATH]
 
 Writes out.html, a page that shows each hand-written equation above its denote
-version and compares the position of every glyph (mi, mo, mn, mtext, ms) with
-getBoundingClientRect. Open it in Firefox and Chrome by hand; the verdict is at
+version and compares the position of the text of every token (mi, mo, mn,
+mtext, ms), measured with a Range's getBoundingClientRect. Open it in Firefox and Chrome by hand; the verdict is at
 the top. With --chrome, also runs headless Chrome and prints the verdict here.
 A disagreement with check_spacing.py means the checker is missing a rule.
+
+Firefox cannot print the DOM headlessly, but the page colours its background
+green (all same) or red (any different), so a headless screenshot shows the verdict:
+    firefox --headless --no-remote --profile <empty dir> --screenshot shot.png file://<out.html>
 """
 import json
 import re
@@ -23,10 +27,20 @@ const res = [];
 const pairs = document.querySelectorAll('.pair');
 pairs.forEach((p, i) => {
   const [a, b] = p.querySelectorAll('math');
+  // Measure the text of each token, not the element: Firefox includes an
+  // operator's lspace and rspace in the <mo> box. Positions are relative to
+  // the first glyph, because a block <math> may centre its content.
+  const box = e => {
+    const r = document.createRange();
+    r.selectNodeContents(e);
+    return r.getBoundingClientRect();
+  };
   const pos = m => {
-    const o = m.getBoundingClientRect();
-    return [...m.querySelectorAll('mi,mo,mn,mtext,ms')].map(e => {
-      const r = e.getBoundingClientRect();
+    const gs = [...m.querySelectorAll('mi,mo,mn,mtext,ms')];
+    if (!gs.length) return [];
+    const o = box(gs[0]);
+    return gs.map(e => {
+      const r = box(e);
       return [e.textContent, r.left - o.left, r.top - o.top, r.width, r.height];
     });
   };
@@ -38,10 +52,14 @@ pairs.forEach((p, i) => {
   bad = bad || worst > tol;
   res.push({eq: i, ok: !bad, worst: worst, glyphs: pa.length});
   p.dataset.ok = !bad;
+  p.querySelector('p').textContent += (bad ? ' DIFFERENT' : ' same') +
+    ', largest shift ' + worst.toFixed(3) + ' px, ' + pa.length + '/' + pb.length + ' glyphs';
 });
 const ok = res.every(r => r.ok);
 document.getElementById('verdict').textContent = (ok ? 'SAME' : 'DIFFERENT') + ' in ' + navigator.userAgent;
 document.getElementById('result').textContent = JSON.stringify(res);
+// Verdict as colour, for browsers that can only take a screenshot.
+document.documentElement.style.background = ok ? 'rgb(0, 200, 0)' : 'rgb(200, 0, 0)';
 """
 
 

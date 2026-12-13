@@ -501,13 +501,24 @@ def large_after_prefix(t):
                and not brackets(n[1], 0, n[2][0]) for n in walk(t))
 
 
+def starts_text(t):
+    """The first atom of a term is text."""
+    if t[0] == "leaf":
+        return t[1] == '#"t"'
+    sym, kids = t[1], t[2]
+    return sym.shape.notation.startswith("{0}") and not brackets(sym, 0, kids[0]) and starts_text(kids[0])
+
+
 def prefix_text(t):
-    """A prefix operator's argument is text. By hand, Typst writes no `form`
-    on the minus in `(-"t")`, and MathML Core makes the row an infix
+    """A prefix operator's argument starts with text. By hand, Typst writes no
+    `form` on the minus in `(-"t")`, and MathML Core makes the row an infix
     embellished operator, as Firefox 153 draws it; denote's wrapper changes
-    the row (spikes/html/prefix-form-text.typ, a Typst bug)."""
-    return any(n[0] == "occ" and n[1].shape.key.startswith("prefix") and n[2][0][1] == '#"t"'
-               for n in walk(t))
+    the row (spikes/html/prefix-form-text.typ, a Typst bug). When the text is
+    inside a further occurrence, as in `not #"t"!`, the space before the text
+    is next to the argument wrapper, so the 0.2222 em gap is lost
+    (spikes/fuzz/text-in-script.typ)."""
+    return any(n[0] == "occ" and n[1].shape.key.startswith("prefix") and starts_text(n[2][0])
+               and not brackets(n[1], 0, n[2][0]) for n in walk(t))
 
 
 def script_positions(sym, i, script):

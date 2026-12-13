@@ -26,4 +26,4 @@ See [`docs/manual.md`](docs/manual.md) for the full reference and known limitati
 
 ## Licence
 
-MIT. `tests/tools/mathml-operators.json` is derived from [typst-assets](https://github.com/typst/typst-assets) (Apache-2.0).
+MIT. The test data in `tests/tools/mathml-operators.json` has [its own licences](tests/tools/LICENSE-mathml-operators).

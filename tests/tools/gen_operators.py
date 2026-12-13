@@ -4,6 +4,7 @@ Usage: python3 -I gen_operators.py <typst-assets checkout>/files/mathml/data.rs
 
 The source is typst-assets v0.15.1 (Apache-2.0), itself generated from the
 MathML Core operator dictionary (w3c/mathml-core, tables/operator-dictionary-compact.html).
+Licences and the list of changes are in LICENSE-mathml-operators.
 """
 import json
 import re

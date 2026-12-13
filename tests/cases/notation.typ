@@ -12,7 +12,11 @@
 #pair($ a + (b + c) $, $ nadd(a, nadd(b, c)) $)
 #pair($ x + a + b $, $ x + nadd(a, b) $)
 #pair($ -a + b $, $ -nadd(a, b) $)
-#pair($ - #"t" $, $ nneg(#"t") $)
+// A space next to text stays as a gap in HTML, which the argument wrapper
+// hides (spikes/fuzz/text-in-script.typ), so this minus has none.
+#let tneg = symdef(namespace("t"), "neg", args: 1, intent: "negative",
+  notation: a => $#comp($-$)#a$, speech: a => "minus " + a)
+#pair($ -#"t" $, $ tneg(#"t") $)
 #pair($ a <= b $, $ nle(a, b) $)
 #pair($ frac(a, b + c) $, $ ndiv(a, nadd(b, c)) $)
 #pair($ f(a + b) $, $ fapp(f, nadd(a, b)) $)

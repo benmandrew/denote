@@ -229,7 +229,7 @@ def occurrences(t):
         return []
     sym, kids = t[1], t[2]
     info = {"symbol": sym.id, "namespace": "fz" if sym.namespaced else None, "name": sym.name,
-            "kind": sym.kind, "arity": sym.arity, "tight": sym.tight,
+            "kind": sym.kind, "arity": sym.arity, "tight": sym.tight, "prec": None,
             "args": [structure(k) for k in kids], "speech": speech(t)}
     return [info] + [o for k in kids for o in occurrences(k)]
 

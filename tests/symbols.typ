@@ -40,6 +40,10 @@
   notation: (a, b) => $frac(#a, #b)$,
   speech: (a, b) => "the fraction " + a + " over " + b + ", end fraction")
 
+// A script notation; Typst merges its subscript with a base's superscript.
+#let nidx = symdef(num, "idx", args: 2, tight: true, bracket: (true, false),
+  notation: (a, b) => $#a _#b$, speech: (a, b) => a + " sub " + b)
+
 #let vx = vardef("x", notation: $x$)
 #let vf = vardef("f", args: 1, tight: true, bracket: (false,),
   notation: x => $#comp($f$) (#x)$,

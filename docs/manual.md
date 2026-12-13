@@ -92,7 +92,7 @@ Every occurrence is a `metadata` element labelled `<denote-occ>`:
 typst eval 'query(<denote-occ>).map(it => it.value)' --in doc.typ
 ```
 
-Each value holds the identity, namespace, name, kind, arity, argument structure and speech. `declaration(sym)` and `identity(sym)` return the same information for a symbol in Typst code. `denote` builds no symbol list; a list package can read this metadata.
+Each value holds the identity, namespace, name, kind, arity, argument structure and speech. `query` returns them in document order. An occurrence whose notation is one script, such as `ginv(a)` with notation `#a^#comp($-1$)`, keeps its metadata at the start of the script, so that Typst can merge it with an outer script in PDF. It therefore comes after the occurrences in its base: `ginv(gop(a, b))` gives `gop` first. `declaration(sym)` and `identity(sym)` return the same information for a symbol in Typst code. `denote` builds no symbol list; a list package can read this metadata.
 
 ## Relation to sTeX and MathML intent
 
@@ -106,6 +106,7 @@ The `intent` output follows the [MathML 4 intent](https://www.w3.org/TR/mathml4/
 
 ## Known limitations
 
+- An occurrence with scripts, such as `ginv(a)`, merges with an outer script in PDF only without `--features html`: `ginv(a)_b` lays out as `a^(-1)_b` there, and as `(a^(-1))_b` without brackets with the feature on. In HTML the scripts stay nested elements.
 - Precedence is one number per symbol. A notation that binds differently on its two sides, or a prefix operator inside the right operand (`nsub(a, nneg(b))` renders as $a - -b$), cannot be described more finely.
 - `alt-text` misses equations that a show rule creates; wrap those in `deq`.
 - Typst drops `math.equation(alt:)` in HTML export; there, `intent` carries the semantics.

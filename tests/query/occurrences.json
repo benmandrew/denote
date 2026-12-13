@@ -104,5 +104,43 @@
     "prec": null,
     "args": [],
     "speech": "x"
+  },
+  {
+    "symbol": "algebra/group?inv",
+    "namespace": "algebra/group",
+    "name": "inv",
+    "kind": "constant",
+    "arity": 1,
+    "tight": true,
+    "prec": null,
+    "args": [
+      {
+        "text": "a"
+      }
+    ],
+    "speech": "the inverse of a"
+  },
+  {
+    "symbol": "arith?idx",
+    "namespace": "arith",
+    "name": "idx",
+    "kind": "constant",
+    "arity": 2,
+    "tight": true,
+    "prec": null,
+    "args": [
+      {
+        "symbol": "algebra/group?inv",
+        "args": [
+          {
+            "text": "a"
+          }
+        ]
+      },
+      {
+        "text": "b"
+      }
+    ],
+    "speech": "the inverse of a sub b"
   }
 ]

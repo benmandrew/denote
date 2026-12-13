@@ -9,5 +9,6 @@
 #deq($ gop(a, b), quad gid. $)
 #deq($ -(nadd(a, b)) $)
 #deq($ nadd(alpha, arrow.r) $)
+#deq($ nidx(ginv(a), b) $)
 #deq(math.equation(alt: "kept as written", $gop(a, b)$))
 #deq($ nmul(nadd(a, b), nsub(c, nneg(d))) <= nadd(nadd(a, b), c) $)

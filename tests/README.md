@@ -9,6 +9,7 @@ Tytanic is not used: it cannot run HTML tests or pass `--features` ([tytanic#200
 | Folder | Check |
 |---|---|
 | `cases/` | Each file shows hand-written equations with `--input variant=ref` and the `denote` versions otherwise, through `pair` from `pair.typ`. The PDF page content streams must be byte-identical, and Typst's PNG output may differ by at most 1/255 per channel. In HTML, the spacing checker must find every pair equivalent, and the `denote` MathML must match `NAME.mathml`. |
+| `paged/` | As `cases/`, but only in PDF without `--features html`: pairs that differ with the feature on or in HTML for reasons recorded in `findings.md`. |
 | `negative/` | Known-bad wrappers. The spacing checker must report them, so it cannot pass by accident. |
 | `query/` | The first line is `// query: EXPR`; the result of `typst eval EXPR` must match `NAME.json`. |
 | `errors/` | The first line is `// error: TEXT`; compiling must fail with `TEXT` in the message. |

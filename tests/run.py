@@ -218,6 +218,8 @@ def main():
         for flags in PAGED_FLAGS:
             layout(f, flags)
         html_case(f)
+    for f in files("paged"):
+        layout(f)
     for f in files("negative"):
         negative(f)
     for f in files("query"):

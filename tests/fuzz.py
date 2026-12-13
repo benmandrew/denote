@@ -422,8 +422,8 @@ def typst(*args):
     return r.stdout
 
 
-def compile_pdf(src, variant, *flags, skip=()):
-    out = WORK / f"{variant}{'-html' if flags else ''}.pdf"
+def compile_pdf(src, variant, *flags, skip=(), tag=""):
+    out = WORK / f"{variant}{'-html' if flags else ''}{tag}.pdf"
     typst("compile", *flags, "--input", f"variant={variant}", "--input", "skip=" + ",".join(map(str, skip)),
           str(src), str(out))
     return pdf_pages(out)
@@ -468,15 +468,17 @@ def component_limits(t):
 
 def occurrence_subscript_base(t):
     """An occurrence is the base of a subscript. Its metadata hides the base
-    glyph's maths kerning, as for a component (spikes/fuzz/script-base.typ)."""
+    glyph's maths kerning, as for a component (spikes/fuzz/script-base.typ).
+    An occurrence with its own scripts keeps its metadata in a script, and
+    is left to `occurrence_script_base`."""
     return any(n[0] == "occ" and re.search(r"\{%d\}_" % i, n[1].shape.ref) and k[0] == "occ"
-               for n in walk(t) for i, k in enumerate(n[2]))
+               and k[1].shape.key not in SCRIPT_SHAPES for n in walk(t) for i, k in enumerate(n[2]))
 
 
 def occurrence_script_base(t):
     """An occurrence with its own scripts is the base of another script. By
-    hand Typst merges the scripts; the occurrence's metadata stops the merge,
-    in PDF as well as HTML (spikes/fuzz/nested-scripts.typ)."""
+    hand Typst merges the scripts. With `--features html` the occurrence's
+    `context` stops the merge in PDF (spikes/fuzz/nested-scripts-pdf.typ)."""
     return any(n[0] == "occ" and re.search(r"\{%d\}[_^]" % i, n[1].shape.ref) and k[0] == "occ"
                and has_scripts(k) for n in walk(t) for i, k in enumerate(n[2]))
 
@@ -721,11 +723,15 @@ def run_checks(src, batch):
     show = lambda i: f"equation {i}: {denote_source(batch[i])}  (by hand: {ref_source(batch[i])})"  # noqa: E731
 
     skip = [i for i, t in enumerate(batch) if component_subscript_base(t) or occurrence_subscript_base(t)
-            or occurrence_script_base(t) or text_before_bracket(t)]
+            or text_before_bracket(t)]
+    # Each skip list needs its own reference: a skipped equation changes the
+    # font subset, and so the bytes, of the others.
+    skip_html = sorted(set(skip) | {i for i, t in enumerate(batch) if occurrence_script_base(t)})
     jobs = {
         "ref": POOL.submit(compile_pdf, src, "ref", skip=skip),
+        "ref-html": POOL.submit(compile_pdf, src, "ref", skip=skip_html, tag="-skip-html"),
         "den": POOL.submit(compile_pdf, src, "denote", skip=skip),
-        "den-html": POOL.submit(compile_pdf, src, "denote", "--features", "html", skip=skip),
+        "den-html": POOL.submit(compile_pdf, src, "denote", "--features", "html", skip=skip_html),
         "occs": POOL.submit(evaluate, src, "query(<denote-occ>).map(it => it.value)", "denote"),
         "alt": POOL.submit(evaluate, src, "query(math.equation).map(e => e.alt)", "alt"),
         "deq": POOL.submit(evaluate, src, "query(math.equation).map(e => e.alt)", "deq"),
@@ -739,9 +745,9 @@ def run_checks(src, batch):
             j.cancel()
 
     # 1. layout
-    ref = results["ref"]
-    assert len(ref) == n, f"expected {n} pages, found {len(ref)}"
-    for flags, den in [((), results["den"]), (("--features", "html"), results["den-html"])]:
+    for flags, ref, den in [((), results["ref"], results["den"]),
+                            (("--features", "html"), results["ref-html"], results["den-html"])]:
+        assert len(ref) == n, f"expected {n} pages, found {len(ref)}"
         for i in range(n):
             assert ref[i] == den[i], "layout differs" + (" with --features html" if flags else "") + "\n" + show(i)
 
@@ -792,6 +798,7 @@ def run_checks(src, batch):
         raise mathcat_error
 
     # 6. ambiguity
+    ref = results["ref"]
     pages, said = {}, {}
     for i, t in enumerate(batch):
         # A skipped equation is an empty page.

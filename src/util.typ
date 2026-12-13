@@ -16,7 +16,19 @@
       if x.func() != _space { c = x; break }
     }
   }
-  if c.func() == metadata and c.at("label", default: none) == <denote-occ> { c.value } else { none }
+  if c.func() == metadata and c.at("label", default: none) == <denote-occ> { return c.value }
+  // An occurrence whose notation is one `attach` carries its metadata at the
+  // start of a script.
+  if c.func() == math.attach and c.at("label", default: none) == <denote-occ-scripted> {
+    for k in ("t", "b", "tr", "br", "tl", "bl") {
+      let s = c.at(k, default: none)
+      if s != none and s.has("children") {
+        let m = s.children.first()
+        if m.func() == metadata and m.at("label", default: none) == <denote-occ> { return m.value }
+      }
+    }
+  }
+  none
 }
 
 /// Plain-text reading of content that is not an occurrence.

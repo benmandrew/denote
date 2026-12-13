@@ -83,15 +83,58 @@
   )
 }
 
+// Resolve the component markers in `n` for paged export.
+#let _resolve-pdf(prep, n) = {
+  show <denote-comp>: prep.resolve-pdf
+  show <denote-comp-class>: prep.resolve-class
+  n
+}
+
 // The notation of an occurrence for paged export.
-#let _show-pdf(decl, prep, shown) = {
+#let _notation-pdf(decl, prep, shown) = {
   let n = unwrap((decl.notation)(..shown))
   // The notation of a symbol without arguments is all component. It is
   // labelled here, once, rather than by a show rule at every placement.
   if decl.arity == 0 { n = [#n#prep.comp-label] }
-  show <denote-comp>: prep.resolve-pdf
-  show <denote-comp-class>: prep.resolve-class
   n
+}
+
+#let _script-keys = ("t", "b", "tr", "br", "tl", "bl")
+
+// An `attach` built from its fields; the base is positional.
+#let _attach(fs) = {
+  let base = fs.remove("base")
+  math.attach(base, ..fs)
+}
+
+// The fields of an unlabelled `attach`, with the components of each resolved
+// on its own. Typst merges scripts only when a script base is itself an
+// `attach`, so no field may be wrapped as a whole: a styled base stops the
+// merge. A base that is an `attach` is resolved the same way, and a labelled
+// one is an occurrence that has resolved its own components. A `primes`
+// field must stay unwrapped to be read as primes.
+#let _resolve-fields(prep, n) = {
+  let fs = n.fields()
+  for (k, v) in fs {
+    if type(v) != content or v.func() == math.primes { continue }
+    if v.func() == math.attach {
+      if v.at("label", default: none) == none { fs.insert(k, _attach(_resolve-fields(prep, v))) }
+    } else { fs.insert(k, _resolve-pdf(prep, v)) }
+  }
+  fs
+}
+
+// The paged occurrence of a notation that is one `attach`, or none, so that
+// an outer script can merge with it. Its metadata goes at the start of a
+// script: metadata beside the base glyph would hide the glyph's italic
+// correction (`spikes/fuzz/script-base.typ`).
+#let _scripted-pdf(prep, n, m) = {
+  if n.func() != math.attach or n.at("label", default: none) != none { return none }
+  let key = _script-keys.find(k => n.has(k) and n.at(k) != none and n.at(k).func() != math.primes)
+  if key == none { return none }
+  let fs = _resolve-fields(prep, n)
+  fs.insert(key, [#m#fs.at(key)])
+  [#_attach(fs)<denote-occ-scripted>]
 }
 
 // Whether a compound argument at position `i` of `decl` gets brackets.
@@ -150,7 +193,15 @@
     args: structure,
     speech: speech,
   )
-  let body = if not _has-html { _show-pdf(decl, prep, shown) } else {
+  let m = [#metadata(info)<denote-occ>]
+  let body = if not _has-html {
+    let n = _notation-pdf(decl, prep, shown)
+    if decl.class == none {
+      let s = _scripted-pdf(prep, n, m)
+      if s != none { return s }
+    }
+    _resolve-pdf(prep, n)
+  } else {
     let hv = {
       let wrapped = ()
       for (x, attrs) in shown.zip(prep.arg-attrs) {
@@ -163,10 +214,14 @@
       show <denote-comp-class>: prep.resolve-html-class
       html.elem("mrow", attrs: prep.attrs, n)
     }
-    context { if target() == "html" { hv } else { _show-pdf(decl, prep, shown) } }
+    // `context` hides an `attach` notation from an outer script, so scripts
+    // are not merged with the html feature on (`findings.md`).
+    context {
+      if target() == "html" { hv } else { _resolve-pdf(prep, _notation-pdf(decl, prep, shown)) }
+    }
   }
   if decl.class != none { body = math.class(decl.class, body) }
-  [#metadata(info)<denote-occ>#body]
+  [#m#body]
 }
 
 #let _declare(kind, mod, name, args, notation, speech, intent, tight, prec, assoc, bracket, class) = {

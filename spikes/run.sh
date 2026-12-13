@@ -45,9 +45,18 @@ python3 -I fuzz/compare.py "$out"
 echo "== fuzz: nested scripts in HTML (expected: msubsup, msubsup, then msup around msub)"
 typst compile --root .. --features html --format html fuzz/nested-scripts.typ "$out/ns.html" 2>/dev/null
 grep -o '<math[^>]*><[a-z]*\( [^>]*\)\?><[a-z]*\( [^>]*\)\?>' "$out/ns.html"
-echo "== fuzz: nested scripts in PDF (expected: differs)"
+echo "== fuzz: nested scripts in PDF (expected: same, then differs with --features html)"
 for v in ref denote; do typst compile --root .. --input v=$v fuzz/nested-scripts-pdf.typ "$out/nsp-$v.pdf"; done
+typst compile --root .. --features html --input v=denote fuzz/nested-scripts-pdf.typ "$out/nsp-denote-html.pdf"
 python3 -I fuzz/same.py "$out/nsp-ref.pdf" "$out/nsp-denote.pdf"
+python3 -I fuzz/same.py "$out/nsp-ref.pdf" "$out/nsp-denote-html.pdf"
+echo "== fuzz: metadata of an attach occurrence (expected: outside, in-base, styled-attach and sub-in-base differ; the rest same)"
+for v in ref outside in-base in-script styled labelled styled-attach sub-ref sub-in-base sub-in-script prime-ref prime; do
+  typst compile --root .. --input v=$v fuzz/script-metadata.typ "$out/sm-$v.pdf"
+done
+for v in outside in-base in-script styled labelled styled-attach; do python3 -I fuzz/same.py "$out/sm-ref.pdf" "$out/sm-$v.pdf"; done
+for v in sub-in-base sub-in-script; do python3 -I fuzz/same.py "$out/sm-sub-ref.pdf" "$out/sm-$v.pdf"; done
+python3 -I fuzz/same.py "$out/sm-prime-ref.pdf" "$out/sm-prime.pdf"
 echo "== fuzz: large operator as argument in HTML (expected: sin lspace 0.1667em, 0em, 0.1667em, 0em, 0em, 0em)"
 typst compile --root .. --features html --format html fuzz/large-argument.typ "$out/la.html" 2>/dev/null
 grep -o '<mo[^>]*>sin</mo>' "$out/la.html"

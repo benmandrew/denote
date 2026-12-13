@@ -27,6 +27,7 @@
   else [#math.class(class, body)<denote-comp-class>]
 }
 
+#let _has-html = "html" in dictionary(std)
 #let _symbol-elem = $+$.body.func()
 
 // Everything about a symbol that does not depend on its arguments. It is
@@ -118,23 +119,26 @@
     args: structure,
     speech: speech,
   )
-  let pdf = unwrap((decl.notation)(..shown))
-  if decl.arity == 0 { pdf = comp(pdf) }
-  let body = context {
-    if target() == "html" {
-      let wrapped = ()
-      for (x, attrs) in shown.zip(prep.arg-attrs) { wrapped.push(html.elem("mrow", attrs: attrs, x)) }
-      let n = unwrap((decl.notation)(..wrapped))
-      if decl.arity == 0 { n = comp(n) }
-      show <denote-comp>: prep.resolve-html
-      show <denote-comp-class>: prep.resolve-html-class
-      html.elem("mrow", attrs: prep.attrs, n)
-    } else {
-      show <denote-comp>: prep.resolve-pdf
-      show <denote-comp-class>: prep.resolve-class
-      pdf
-    }
+  let pdf = {
+    let n = unwrap((decl.notation)(..shown))
+    if decl.arity == 0 { n = comp(n) }
+    show <denote-comp>: prep.resolve-pdf
+    show <denote-comp-class>: prep.resolve-class
+    n
   }
+  let hv = if _has-html {
+    let wrapped = ()
+    for (x, attrs) in shown.zip(prep.arg-attrs) {
+      // `html.elem` takes only content; an argument may be a number or a symbol.
+      wrapped.push(html.elem("mrow", attrs: attrs, if type(x) == content { x } else { [#x] }))
+    }
+    let n = unwrap((decl.notation)(..wrapped))
+    if decl.arity == 0 { n = comp(n) }
+    show <denote-comp>: prep.resolve-html
+    show <denote-comp-class>: prep.resolve-html-class
+    html.elem("mrow", attrs: prep.attrs, n)
+  }
+  let body = if _has-html { context { if target() == "html" { hv } else { pdf } } } else { pdf }
   if decl.class != none { body = math.class(decl.class, body) }
   [#metadata(info)<denote-occ>#body]
 }

@@ -34,7 +34,17 @@
   }
   if f == math.frac { return speak(c.num) + " over " + speak(c.denom) }
   if c.has("children") {
-    let s = c.children.map(speak).filter(s => s != "").join(" ", default: "")
+    // An occurrence in a row is flattened into two children: its metadata,
+    // which gives its speech, then its body, which is skipped.
+    let parts = ()
+    let skip = false
+    for x in c.children {
+      if skip { skip = false; continue }
+      let s = speak(x)
+      if s != "" { parts.push(s) }
+      skip = x.func() == metadata and x.at("label", default: none) == <denote-occ>
+    }
+    let s = parts.join(" ", default: "")
     // No space before punctuation or a closing bracket, and none after an
     // opening bracket: "-(a plus b)," instead of "- ( a plus b ) ,".
     return s

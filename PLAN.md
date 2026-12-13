@@ -5,7 +5,7 @@
 - **Phase 1: done.** Results are in `findings.md`. No stop condition holds, so Phase 2 went ahead.
 - **Phase 2, v0.1 scope: done.** The package (`lib.typ`, `src/`), tests (`tests/`, 18 groups passing), the worked example (`examples/group-theory.typ`, which passes PDF/UA-1) and the README are committed. `typst.toml` follows Universe conventions; nothing is published.
 - **Calibration: done** in Chrome 158 and Firefox 153; both agree with the spacing checker (`tests/README.md`).
-- **Waiting on Ben:** the open questions and upstream recommendations at the end of `findings.md` and in the final report. Codeberg has not been searched (HTTP 429).
+- **Waiting on Ben:** the upstream recommendations at the end of `findings.md`. Codeberg has not been searched (HTTP 429). Before publishing, check again that the name `denote` is free on Typst Universe.
 - **Next (v0.2):** full precedence handling, and alt text for equations inside `context` blocks.
 
 ## Goal
@@ -32,6 +32,12 @@ With all styling off, the output of both layers must look identical to writing t
 - **HTML spacing must match exactly**, and the test for it should not need a browser in the normal test loop. The design is in "Testing HTML spacing".
 - **No symbol list or declarations index.** symbolist, nomos and amlos already do this. `denote` exposes its metadata so that a list package or a later adapter can use it.
 - **No dependency on mannot for highlighting.** `text(fill:)` already leaves the layout unchanged.
+
+## Decisions after Phase 2 (Ben, 2026-12-13)
+
+- **Licence and author.** MIT, with the author name "Ben M. Andrew".
+- **Bracketing stays minimal in v0.1.** No further bracketing work until precedence handling in v0.2; extra brackets such as `(a + b) ≤ c` are accepted until then.
+- **Defaults kept for open questions 3–5 in `findings.md`.** Ben left these to the implementer, so the current behaviour stands; `findings.md` gives the reasons.
 
 ## Background (read first)
 

@@ -217,12 +217,13 @@ These are suggestions only; nothing was filed.
 - Tytanic #200 and #267: HTML tests and `--features`.
 - Tinymist: hover and definition for namespaced calls in maths (`group.op(…)`).
 
-## Open questions for Ben
+## Open questions and decisions
 
-1. *Licence and author.* `typst.toml` and `LICENSE` say MIT and "benmandrew". Confirm both before publishing, and check again that the name `denote` is free on Typst Universe.
-2. *Minimal bracketing.* Any compound argument is bracketed, so `nle(nadd(a, b), c)` renders as `(a + b) ≤ c`. Hand-written notation around an occurrence is never bracketed, so `-nadd(a, b)` renders as `-a + b`. Is this acceptable until precedence handling in v0.2?
-3. *Variables and intent.* `vardef` sets no `intent` by default, so a variable is a plain `<mrow data-denote-symbol>` in HTML. Should variables carry an intent, for example their name?
-4. *Lone-symbol components in HTML.* A component that is a single operator with no `class` is not wrapped, because a wrapper removes its spacing (`spikes/html/component-spacing.typ`). Hover highlighting then marks the whole occurrence instead of the operator. Should `comp` require a class for operators instead?
-5. *Speech for notations that delimit their own arguments.* A fraction or function application groups its arguments visually without brackets, so `denote` adds none, and the speech author must make the reading unambiguous (`ndiv` in `tests/symbols.typ` says "the fraction … end fraction"). Is this the right split of work?
+Ben answered questions 1 and 2 on 2026-12-13, and left 3–5 to the implementer, who kept the current behaviour for the reasons given.
+
+1. *Licence and author.* **Decided:** MIT, author "Ben M. Andrew". Before publishing, check again that the name `denote` is free on Typst Universe.
+2. *Minimal bracketing.* Any compound argument is bracketed, so `nle(nadd(a, b), c)` renders as `(a + b) ≤ c`. Hand-written notation around an occurrence is never bracketed, so `-nadd(a, b)` renders as `-a + b`. **Decided:** keep this until precedence handling in v0.2.
+3. *Variables and intent.* `vardef` sets no `intent` by default, so a variable is a plain `<mrow data-denote-symbol>` in HTML. **Kept:** a screen reader already speaks a variable's name from its token, and an intent would add nothing to that. An author who wants one can pass `intent:`.
+4. *Lone-symbol components in HTML.* A component that is a single operator with no `class` is not wrapped, because a wrapper removes its spacing (`spikes/html/component-spacing.typ`). Hover highlighting then marks the whole occurrence instead of the operator. **Kept:** requiring a class would make every operator notation longer to write, and the occurrence is still highlighted by identity.
+5. *Speech for notations that delimit their own arguments.* A fraction or function application groups its arguments visually without brackets, so `denote` adds none, and the speech author must make the reading unambiguous (`ndiv` in `tests/symbols.typ` says "the fraction … end fraction"). **Kept:** only the notation's author knows how a notation groups its arguments.
 6. *Codeberg* was not searched (HTTP 429), and the claims marked *unverified* above remain open.
-

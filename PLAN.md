@@ -1,5 +1,13 @@
 # Handoff: `denote`, semantic maths markup for Typst (sTeX-style)
 
+## Status (2026-12-13)
+
+- **Phase 1: done.** Results are in `findings.md`. No stop condition holds, so Phase 2 went ahead.
+- **Phase 2, v0.1 scope: done.** The package (`lib.typ`, `src/`), tests (`tests/`, 18 groups passing), the worked example (`examples/group-theory.typ`, which passes PDF/UA-1) and the README are committed. `typst.toml` follows Universe conventions; nothing is published.
+- **Calibration: done** in Chrome 158 and Firefox 153; both agree with the spacing checker (`tests/README.md`).
+- **Waiting on Ben:** the open questions and upstream recommendations at the end of `findings.md` and in the final report. Codeberg has not been searched (HTTP 429).
+- **Next (v0.2):** full precedence handling, and alt text for equations inside `context` blocks.
+
 ## Goal
 
 Build a Typst package, named `denote` (it separates a symbol's notation from its denotation), that gives mathematical symbols a *semantic identity* separate from their *notation*, in the spirit of sTeX for LaTeX.

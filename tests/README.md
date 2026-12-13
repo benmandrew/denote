@@ -1,6 +1,6 @@
 # Tests
 
-Run `python3 -I tests/run.py` from the repository root. A word after the options filters tests by path, for example `python3 -I tests/run.py query`. `--update` rewrites the expected outputs; review the diff before committing it.
+Run `python3 -I tests/run.py` from the repository root. `nix develop` gives a shell with the pinned Typst, Python and MathCAT (see `flake.nix`). A word after the options filters tests by path, for example `python3 -I tests/run.py query`. `--update` rewrites the expected outputs; review the diff before committing it.
 
 Tytanic is not used: it cannot run HTML tests or pass `--features` ([tytanic#200](https://github.com/typst-community/tytanic/issues/200), [#267](https://github.com/typst-community/tytanic/issues/267)).
 
@@ -48,7 +48,13 @@ Results on 2026-12-13, Typst 0.15.1:
 
 ## MathCAT
 
-Build MathCAT's command-line tool outside the repository:
+`flake.nix` builds MathCAT's command-line tool (crate 0.7.8) and fetches the v0.7.7 rules, and its dev shell sets `MATHCAT` and `MATHCAT_RULES`:
+
+```sh
+nix develop -c python3 -I tests/run.py speech
+```
+
+To build it without Nix, outside the repository:
 
 ```sh
 cargo install mathcat --version 0.7.8 --root <dir>

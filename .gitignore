@@ -1,2 +1,4 @@
 tests/.tmp/
 __pycache__/
+result
+result-*

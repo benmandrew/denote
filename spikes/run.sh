@@ -59,6 +59,11 @@ for v in spaced tight denote; do
 done
 python3 -I fuzz/same.py "$out/tis-spaced.pdf" "$out/tis-tight.pdf"
 python3 -I fuzz/same.py "$out/tis-spaced.pdf" "$out/tis-denote.pdf"
+echo "== fuzz: precedence tables that print two terms alike (expected: same, same, same)"
+for k in assoc unary tight; do
+  for n in 1 2; do typst compile --root .. --input v=$k-$n fuzz/incoherent-prec.typ "$out/ip-$k-$n.pdf"; done
+  python3 -I fuzz/same.py "$out/ip-$k-1.pdf" "$out/ip-$k-2.pdf"
+done
 echo "== phase2: dictionary call (expected: error, then ok)"
 typst compile phase2/dict-call.typ "$out/d.pdf" 2>&1 | head -1
 typst compile phase2/dict-call-parens.typ "$out/e.pdf" && echo "dict-call-parens: ok"

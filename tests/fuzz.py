@@ -6,7 +6,9 @@ Usage (from the repository root, in `nix develop`):
 Each example declares a few random symbols, builds random terms over them,
 and writes one Typst document holding every term twice: as `denote` calls,
 and as the notation a person would write by hand, bracketed by a Python model
-of the minimal-bracketing rule. The checks:
+of the bracketing rule. Symbols get a random precedence table that a
+careful author could write (see `symbols`), so with precedence and
+associativity the output must still be unambiguous. The checks:
 
 1. layout     The hand-written and denote PDFs have identical page content,
               with and without `--features html`.
@@ -113,6 +115,8 @@ class Symbol:
     namespaced: bool
     intent: str      # "auto", "name", "func" or "none"
     speech: str      # "default" or "custom"
+    prec: int | None = None
+    assoc: str | None = None  # "left", "right" or None
 
     @property
     def name(self):
@@ -140,6 +144,10 @@ class Symbol:
         if n:
             opts += [f"tight: {str(self.tight).lower()}",
                      "bracket: (" + "".join(f"{str(b).lower()}, " for b in self.shape.bracket) + ")"]
+        if self.prec is not None:
+            opts.append(f"prec: {self.prec}")
+        if self.assoc is not None:
+            opts.append(f'assoc: "{self.assoc}"')
         if self.speech == "custom":
             opts.append(f'speech: "w{self.index}"' if n == 0 else
                         f'speech: (..s) => "w{self.index} " + s.pos().join(" then ")')
@@ -175,13 +183,20 @@ def concept_name(ident):
 
 # A term is ("leaf", source, speech) or ("occ", symbol, (child, …)).
 
-def is_compound(t):
-    return t[0] == "occ" and t[1].arity > 0 and not t[1].tight
-
-
 def brackets(sym, i, child):
-    """Minimal bracketing: a compound argument in a bracketed position."""
-    return sym.shape.bracket[i] and is_compound(child)
+    """Python copy of `_needs-brackets` in src/core.typ, for a position that
+    `bracket` does not exclude."""
+    if not sym.shape.bracket[i] or child[0] != "occ":
+        return False
+    inner = child[1]
+    if inner.arity == 0 or inner.tight:
+        return False
+    p, q = sym.prec, inner.prec
+    if p is None or q is None:
+        return True
+    if q != p:
+        return q < p
+    return not ((sym.assoc == "left" and i == 0) or (sym.assoc == "right" and i == sym.arity - 1))
 
 
 def ref_source(t):
@@ -229,7 +244,7 @@ def occurrences(t):
         return []
     sym, kids = t[1], t[2]
     info = {"symbol": sym.id, "namespace": "fz" if sym.namespaced else None, "name": sym.name,
-            "kind": sym.kind, "arity": sym.arity, "tight": sym.tight, "prec": None,
+            "kind": sym.kind, "arity": sym.arity, "tight": sym.tight, "prec": sym.prec,
             "args": [structure(k) for k in kids], "speech": speech(t)}
     return [info] + [o for k in kids for o in occurrences(k)]
 
@@ -266,17 +281,64 @@ def rotations(t):
 # --- Strategies ------------------------------------------------------------
 
 
+# Precedence levels for symbols whose arguments can need brackets, and one
+# above them all for tight symbols.
+LEVELS = (10, 20, 30, 40, 50, 60)
+TOP = 100
+OPEN = ("infix", "prefix", "sum", "maps")
+
+
+def category(shape):
+    if shape.arity == 0:
+        return "atom"
+    if shape.tight:
+        # A tight symbol is never bracketed, so its precedence decides only
+        # whether its own open positions (a script base, a postfix operand) are.
+        return "tight-open" if any(shape.bracket) else "delimited"
+    return shape.key.split()[0]
+
+
+@st.composite
+def precedences(draw, shapes):
+    """A precedence table a careful author could write, which `denote` must
+    print unambiguously:
+
+    - each level holds one category of notation (infix, prefix, sum or maps),
+      and its symbols share one associativity;
+    - symbols with the same notation share a precedence;
+    - a tight symbol with an open position binds tighter than any other.
+
+    Tables that break these rules are ambiguous by design: `s0(s1(a, b), c)`
+    and `s1(a, s0(b, c))` print alike when s0 and s1 share a level with
+    "left" and "right"."""
+    rows = {lv: (draw(st.sampled_from(OPEN)), draw(st.sampled_from([None, "left", "right"]))) for lv in LEVELS}
+    table = {}
+    for shape in dict.fromkeys(shapes):
+        c = category(shape)
+        own = [lv for lv in LEVELS if rows[lv][0] == c]
+        if c in OPEN:
+            # None one time in four, and as the value to shrink to.
+            prec = draw(st.sampled_from(own)) if own and draw(st.integers(0, 3)) else None
+            assoc = rows[prec][1] if prec else None
+        else:
+            prec = draw(st.sampled_from([None, TOP] if c == "tight-open" else [None, *LEVELS, TOP]))
+            assoc = draw(st.sampled_from([None, "left", "right"])) if prec and shape.arity else None
+        table[shape] = (prec, assoc)
+    return table
+
+
 @st.composite
 def symbols(draw):
     shapes = draw(st.lists(st.sampled_from(SHAPES), min_size=1, max_size=5))
     if all(s.arity == 0 for s in shapes):
         shapes.append(draw(st.sampled_from([s for s in SHAPES if s.arity > 0])))
+    table = draw(precedences(shapes))
     out = []
     for i, shape in enumerate(shapes):
         kind = draw(st.sampled_from(["constant", "variable"]))
         intents = ["auto", "name", "none"] + (["func"] if shape.arity else [])
         out.append(Symbol(i, shape, kind, draw(st.booleans()), draw(st.sampled_from(intents)),
-                          draw(st.sampled_from(["default", "custom"]))))
+                          draw(st.sampled_from(["default", "custom"])), *table[shape]))
     return out
 
 

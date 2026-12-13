@@ -248,6 +248,7 @@ Distinct alt texts in one block still cost the square of their number, because o
 - *Typst bug, `(-"t")` in HTML.* Typst writes no `form` on the minus, and MathML Core makes the bracketed row infix, which Firefox 153 draws as `( −t )` (`spikes/html/prefix-form-text.typ`). It affects hand-written maths too. `denote`'s wrapper changes the row, so the spacing checker reports `nneg(#"t")` in brackets. See the recommendations below.
 - *The spacing checker* now passes inherited `style` properties from a removed wrapper to its children, and ignores `math-shift` where no superscript is below it (MathML Core, "The math-shift property"). Both rules come from the spec; the 2026-12-13 browser calibration did not cover them.
 - *MathCAT* fails on an intent read by its generic rule whose last argument is a constant (`spikes/intent/constant-argument.typ`); see the recommendations below.
+- *Precedence tables that print two terms alike.* `denote` accepts three kinds of table that make different terms render on the same PDF page: two symbols at one level with different `assoc`, a unary and a binary symbol at one level, and a tight symbol with a lower `prec` than its argument (`spikes/fuzz/incoherent-prec.typ`). The property-based tests draw only tables without these patterns, and found no ambiguity in the rest. Open: whether `denote` should warn about them.
 
 ## Upstream recommendations for Ben
 

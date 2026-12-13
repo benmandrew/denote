@@ -207,7 +207,7 @@ def fuzz():
         f.run(FUZZ_EXAMPLES, derandomize=True, database=False)
         report(name, True)
     except Exception as e:  # Hypothesis raises the (shrunk) failure, or a group of them
-        report(name, False, f"{type(e).__name__}: {str(e)[:2000]}\n      document: tests/.tmp/fuzz/failure.typ")
+        report(name, False, f"{type(e).__name__}: {str(e)[:2000]}\n      document: {(f.WORK / 'failure.typ').relative_to(ROOT)}")
 
 
 def main():

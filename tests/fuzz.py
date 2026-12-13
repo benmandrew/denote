@@ -1,7 +1,7 @@
 """Property-based tests of denote, driven by Hypothesis.
 
 Usage (from the repository root, in `nix develop`):
-    python3 -I tests/fuzz.py [--examples N] [--seed S]
+    python3 -I tests/fuzz.py [--examples N] [--seed S] [--jobs J]
 
 Each example declares a few random symbols, builds random terms over them,
 and writes one Typst document holding every term twice: as `denote` calls,
@@ -25,13 +25,15 @@ associativity the output must still be unambiguous. The checks:
 Each example also holds tree rotations of its terms, which keep the symbols
 but move the brackets, to give the ambiguity check pairs worth comparing.
 
-The failing document is written to tests/.tmp/fuzz/failure.typ. Compile it
-with `--input variant=ref|denote|alt|deq`.
+The failing document is written to tests/.tmp/fuzz/pPID/failure.typ, where
+PID is the process id; the path is printed. Compile it with
+`--input variant=ref|denote|alt|deq`.
 """
 import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -44,9 +46,12 @@ from hypothesis import HealthCheck, Phase, given, settings, strategies as st
 
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "tests"
-WORK = TESTS / ".tmp" / "fuzz"
+# Each process has its own work folder, so that several runs, and the test
+# suite, can go at once.
+WORK = TESTS / ".tmp" / "fuzz" / f"p{os.getpid()}"
 sys.path.insert(0, str(TESTS / "tools"))
 from compare import pdf_pages  # noqa: E402  # pyright: ignore[reportMissingImports]
+import check_spacing  # noqa: E402  # pyright: ignore[reportMissingImports]
 
 # --- Model -----------------------------------------------------------------
 
@@ -720,15 +725,10 @@ def run_checks(src, batch):
         for i, (got, want) in enumerate(zip(alts, speeches)):
             assert got == want, f"alt text ({variant}) {got!r} != {want!r}\n{show(i)}"
 
-    # 4. html
+    # 4. html. The spacing checker runs while the intent tree is checked and
+    # MathCAT reads the equations.
     a, b = results["html-ref"], results["html-den"]
-    r = subprocess.run([sys.executable, "-I", str(TESTS / "tools" / "check_spacing.py"), str(a), str(b)],
-                       capture_output=True, text=True)
-    flagged = {int(i) for i in re.findall(r"^eq (\d+): (?!note)", r.stdout, re.M)}
-    known = (nested_scripts, component_limits, large_after_prefix, prefix_text, text_in_script, cramped_wrapper)
-    unknown = [i for i in flagged if not any(f(batch[i]) for f in known)]
-    assert r.returncode == 0 or (flagged and not unknown), \
-        "spacing checker:\n" + r.stdout.strip() + "".join("\n" + show(i) for i in unknown)
+    spacing = POOL.submit(check_spacing.compare, a, b)
     text = b.read_text(encoding="utf-8")
     maths = Tree(text).maths
     assert len(maths) == n, f"{len(maths)} <math> elements, expected {n}"
@@ -739,7 +739,19 @@ def run_checks(src, batch):
             check_intent(top, t, show(i))
 
     # 5. mathcat
-    mathcat(re.findall(r"<math\b.*?</math>", text, re.S), batch)
+    try:
+        mathcat(re.findall(r"<math\b.*?</math>", text, re.S), batch)
+        mathcat_error = None
+    except AssertionError as e:
+        mathcat_error = e
+    ok, lines = spacing.result()
+    report = "\n".join(lines)
+    flagged = {int(i) for i in re.findall(r"^eq (\d+): (?!note)", report, re.M)}
+    known = (nested_scripts, component_limits, large_after_prefix, prefix_text, text_in_script, cramped_wrapper)
+    unknown = [i for i in flagged if not any(f(batch[i]) for f in known)]
+    assert ok or (flagged and not unknown), "spacing checker:\n" + report + "".join("\n" + show(i) for i in unknown)
+    if mathcat_error:
+        raise mathcat_error
 
     # 6. ambiguity
     pages, said = {}, {}
@@ -764,19 +776,49 @@ def run(examples=50, seed=None, derandomize=False, database=True):
     if seed is not None:
         test = with_seed(seed)(test)
     test()
+    # Kept on failure, for failure.typ.
+    shutil.rmtree(WORK, ignore_errors=True)
+
+
+def parallel(jobs, examples, seed):
+    """Run `jobs` processes with their own seeds; return the exit status."""
+    per = -(-examples // jobs)
+    procs = []
+    for k in range(jobs):
+        cmd = [sys.executable, "-I", __file__, "--examples", str(per)]
+        if seed is not None:
+            cmd += ["--seed", str(seed + k)]
+        procs.append(subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
+    status = 0
+    for k, pr in enumerate(procs):
+        out = pr.communicate()[0]
+        status = status or pr.returncode
+        print(f"--- process {k}" + (f", seed {seed + k}" if seed is not None else "") + ":")
+        # A passing process prints only its summary; a failing one its traceback.
+        print(out.strip() if pr.returncode else "\n".join(out.strip().splitlines()[-2:]))
+    return status
 
 
 def main():
     p = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     p.add_argument("--examples", type=int, default=50)
     p.add_argument("--seed", type=int)
+    p.add_argument("--jobs", type=int, default=1,
+                   help="processes to run at once, each with EXAMPLES/JOBS examples and its own seed")
     a = p.parse_args()
     if not (os.environ.get("MATHCAT") and os.environ.get("MATHCAT_RULES")):
         print("note: MATHCAT and MATHCAT_RULES are not set; the MathCAT check is skipped")
     start = time.perf_counter()
+    if a.jobs > 1:
+        status = parallel(a.jobs, a.examples, a.seed)
+        print(f"{a.jobs} processes in {time.perf_counter() - start:.1f} s")
+        sys.exit(status)
     try:
         run(a.examples, a.seed)
         print(f"{a.examples} examples passed")
+    except BaseException:
+        print(f"failing document: {(WORK / 'failure.typ').relative_to(ROOT)}")
+        raise
     finally:
         t = time.perf_counter() - start
         print(f"{EXECUTIONS[0]} executions in {t:.1f} s ({EXECUTIONS[0] / t:.1f} a second)")

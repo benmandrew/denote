@@ -30,5 +30,5 @@ A Typst package that gives mathematical symbols a semantic identity separate fro
 
 - Run `python3 -I tests/run.py` from the repository root; `--update` rewrites expected outputs, and a word after the options filters by path. @tests/README.md describes each kind of test.
 - Run tests in `nix develop` (`flake.nix`): it pins Typst, Python with Hypothesis, and MathCAT. Without Hypothesis or MathCAT their tests fail unless `--skip-missing` is passed.
-- `tests/fuzz.py` is the property-based test; `run.py` runs a fixed 20 examples, and `tests/fuzz.py --examples N` searches further.
+- `tests/fuzz.py` is the property-based test; `run.py` runs a fixed 20 examples, and `tests/fuzz.py --examples N --jobs 2` searches further.
 - Repeat the browser calibration in `tests/README.md` whenever the Typst version changes.

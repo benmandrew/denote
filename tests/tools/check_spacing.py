@@ -350,20 +350,25 @@ def script_bases(den):
             and w.parent.elems() and w.parent.elems()[0] is w]
 
 
-def main():
-    ref, den = parse(sys.argv[1]), parse(sys.argv[2])
+def compare(ref_path, den_path):
+    """Compare two HTML files. Returns (ok, report lines)."""
+    ref, den = parse(ref_path), parse(den_path)
     ok = len(ref) == len(den)
-    if not ok:
-        print(f"different number of equations: {len(ref)} and {len(den)}")
+    lines = [] if ok else [f"different number of equations: {len(ref)} and {len(den)}"]
     for i, (r, d) in enumerate(zip(ref, den)):
         for p in check(r, d):
             ok = False
-            print(f"eq {i}: {p}")
+            lines.append(f"eq {i}: {p}")
         # A wrapped script base removes italic correction in MathML Core only
         # if the base was a single-glyph token; see tests/README.md, calibration.
         for w in script_bases(d):
-            print(f"eq {i}: note: wrapper as script base around {w.text()!r}")
-    print("EQUIVALENT" if ok else "DIFFERENT")
+            lines.append(f"eq {i}: note: wrapper as script base around {w.text()!r}")
+    return ok, lines + ["EQUIVALENT" if ok else "DIFFERENT"]
+
+
+def main():
+    ok, lines = compare(sys.argv[1], sys.argv[2])
+    print("\n".join(lines))
     sys.exit(0 if ok else 1)
 
 

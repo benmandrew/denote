@@ -26,10 +26,10 @@ Tytanic is not used: it cannot run HTML tests or pass `--features` ([tytanic#200
 `run.py` runs 20 examples in a fixed order, so the normal loop is repeatable. For a longer search with fresh examples:
 
 ```sh
-nix develop -c python3 -I tests/fuzz.py --examples 500
+nix develop -c python3 -I tests/fuzz.py --examples 2000 --jobs 2
 ```
 
-Hypothesis shrinks a failure to a small example and saves it in `tests/.tmp/hypothesis`, so the next run tries it first. The failing document is `tests/.tmp/fuzz/failure.typ`; compile it with `--input variant=ref`, `denote`, `alt` or `deq`.
+Hypothesis shrinks a failure to a small example and saves it in `tests/.tmp/hypothesis`, so the next run tries it first. `--jobs J` runs J processes, each with its own seed and a share of the examples. One process runs about 10 examples a second and two about 14; more do not help on an 8-core machine, because the Typst and MathCAT runs of each example already run in parallel. Each process works in its own folder, `tests/.tmp/fuzz/pPID`, so runs and the test suite can go at once. The failing document is `failure.typ` in that folder, and its path is printed; compile it with `--input variant=ref`, `denote`, `alt` or `deq`.
 
 ## Why PDF content and not PNG hashes
 

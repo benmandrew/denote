@@ -61,6 +61,9 @@
 #let speak(c) = {
   if c == none { return "" }
   if type(c) == str { return c }
+  // A symbol such as `alpha` or `arrow.r` passed as an argument in maths is a
+  // `symbol` value, not content: its text is the glyph.
+  if type(c) == symbol { return str(c) }
   if type(c) != content { return repr(c) }
   let info = occ-info(c)
   if info != none { return info.speech }

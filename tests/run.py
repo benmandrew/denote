@@ -68,19 +68,28 @@ def expect_file(name, path, actual):
     report(name, expected == actual, f"differs from {path.relative_to(ROOT)}; rerun with --update to see the change")
 
 
-def layout(src):
+# Paged export takes a different path in denote when the html feature is on,
+# so layout and snapshot tests run both with and without it.
+PAGED_FLAGS = [(), ("--features", "html")]
+
+
+def flag_note(flags):
+    return " (--features html)" if flags else ""
+
+
+def layout(src, flags=()):
     """Hand-written and denote variants give identical PDF page content."""
-    name = f"layout   {src.relative_to(ROOT)}"
+    name = f"layout   {src.relative_to(ROOT)}{flag_note(flags)}"
     try:
-        a = compile_to(src, TMP / "ref.pdf", "--input", "variant=ref")
-        b = compile_to(src, TMP / "den.pdf", "--input", "variant=denote")
+        a = compile_to(src, TMP / "ref.pdf", "--input", "variant=ref", *flags)
+        b = compile_to(src, TMP / "den.pdf", "--input", "variant=denote", *flags)
         same = pdf_content_streams(a) == pdf_content_streams(b)
         detail = ""
         if same:
             # Typst's PNG rasteriser can differ by one level of anti-aliasing
             # even when the PDF drawing is identical: report, do not fail.
-            pa = compile_to(src, TMP / "ref.png", "--input", "variant=ref", "--ppi", "300")
-            pb = compile_to(src, TMP / "den.png", "--input", "variant=denote", "--ppi", "300")
+            pa = compile_to(src, TMP / "ref.png", "--input", "variant=ref", "--ppi", "300", *flags)
+            pb = compile_to(src, TMP / "den.png", "--input", "variant=denote", "--ppi", "300", *flags)
             d = png_difference(pa, pb)
             if d is None or d > 1:
                 same, detail = False, f"PDF identical but PNG differs by {d}"
@@ -137,12 +146,12 @@ def error(src):
     report(name, bool(m) and r.returncode != 0 and m.group(1) in r.stderr, r.stderr.strip()[:300])
 
 
-def snapshot(src):
+def snapshot(src, flags=()):
     """Styled output compared pixel by pixel with NAME.png."""
-    name = f"snapshot {src.relative_to(ROOT)}"
-    out = compile_to(src, TMP / "snap.png", "--ppi", "200")
+    name = f"snapshot {src.relative_to(ROOT)}{flag_note(flags)}"
+    out = compile_to(src, TMP / "snap.png", "--ppi", "200", *flags)
     ref = src.with_suffix(".png")
-    if UPDATE or not ref.exists():
+    if (UPDATE and not flags) or not ref.exists():
         ref.write_bytes(out.read_bytes())
         report(name, True)
         return
@@ -176,7 +185,8 @@ def main():
     if TYPST_VERSION not in v:
         print(f"warning: tests are written for Typst {TYPST_VERSION}, found {v.strip()}")
     for f in files("cases"):
-        layout(f)
+        for flags in PAGED_FLAGS:
+            layout(f, flags)
         html_case(f)
     for f in files("negative"):
         negative(f)
@@ -185,7 +195,8 @@ def main():
     for f in files("errors"):
         error(f)
     for f in files("snapshots"):
-        snapshot(f)
+        for flags in PAGED_FLAGS:
+            snapshot(f, flags)
     for f in files("ua1") + [p for p in sorted((ROOT / "examples").glob("*.typ")) if FILTER in str(p)]:
         ua1(f)
     for f in files("speech"):

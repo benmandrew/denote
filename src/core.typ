@@ -17,63 +17,93 @@
 ///   component is wrapped, and the wrapper only keeps operator spacing when
 ///   the class is given.
 #let comp(body, class: none) = {
-  [#[#metadata((denote-comp: true, class: class))#unwrap(body)]<denote-comp>]
+  let body = if type(body) == content and body.func() == math.equation { body.body } else { body }
+  [#[#metadata(class)#body]<denote-comp>]
 }
 
 #let _symbol-elem = $+$.body.func()
 
-// Turn a `<denote-comp>` marker into a component labelled with its symbol.
-#let _resolve-comp(id, is-html, it) = {
-  let ch = it.children
-  let cls = ch.first().value.class
-  let body = ch.slice(1).join()
-  if is-html {
+// Everything about a symbol that does not depend on its arguments. It is
+// computed once per declaration, so that each occurrence does less work.
+#let _prepare(decl) = {
+  let id = decl.id
+  let comp-label = label("denote:" + id)
+  let names = range(decl.arity).map(arg-name)
+  // Turn a `<denote-comp>` marker into a component labelled with its symbol.
+  let resolve-pdf = it => {
+    let ch = it.children
+    let cls = ch.first().value
+    let body = ch.slice(1).join()
+    if cls != none { body = math.class(cls, body) }
+    [#body#comp-label]
+  }
+  let resolve-html = it => {
+    let ch = it.children
+    let cls = ch.first().value
+    let body = ch.slice(1).join()
     // A lone operator in a wrapper loses its spacing; only wrap it when
     // `math.class` can restore that spacing.
     if cls != none or body.func() != _symbol-elem {
       body = html.elem("mrow", attrs: ("data-denote-comp": id), body)
     }
+    if cls != none { body = math.class(cls, body) }
+    [#body#comp-label]
   }
-  if cls != none { body = math.class(cls, body) }
-  [#body#label("denote:" + id)]
-}
-
-// Wrap an argument for HTML: `<mrow arg="a" data-denote-arg="a">`.
-#let _html-arg(name, x) = html.elem("mrow", attrs: (arg: name, "data-denote-arg": name), x)
-
-// The intent attribute of an occurrence, or none.
-#let _intent(decl) = {
-  let it = decl.intent
-  if it == none { return none }
-  let refs = range(decl.arity).map(i => "$" + arg-name(i))
-  if type(it) == function { return it(..refs) }
-  let name = if it == auto { concept-name(decl.id) } else { it }
-  if decl.arity == 0 { name } else { name + "(" + refs.join(",") + ")" }
-}
-
-// Structure of an argument, for the occurrence metadata.
-#let _structure(x) = {
-  let info = occ-info(x)
-  if info == none { (text: speak(x)) } else { (symbol: info.symbol, args: info.args) }
-}
-
-#let _make(decl, ..call) = {
-  if call.named().at("denote-meta", default: false) { return decl }
-  assert(call.named().len() == 0, message: "denote: " + decl.id + " takes no named arguments")
-  let args = call.pos()
-  assert(
-    args.len() == decl.arity,
-    message: "denote: " + decl.id + " takes " + str(decl.arity) + " argument(s), got " + str(args.len()),
+  // The intent attribute of an occurrence, or none.
+  let intent = {
+    let it = decl.intent
+    let refs = names.map(n => "$" + n)
+    if it == none { none }
+    else if type(it) == function { it(..refs) }
+    else {
+      let name = if it == auto { concept-name(id) } else { it }
+      if decl.arity == 0 { name } else { name + "(" + refs.join(",") + ")" }
+    }
+  }
+  let attrs = ("data-denote-symbol": id, "data-denote-kind": decl.kind)
+  if intent != none { attrs.insert("intent", intent) }
+  // Whether each position puts brackets around a compound argument.
+  let bracket = if type(decl.bracket) == array { decl.bracket }
+    else { range(decl.arity).map(_ => decl.bracket != false) }
+  (
+    resolve-pdf: resolve-pdf,
+    resolve-html: resolve-html,
+    attrs: attrs,
+    arg-attrs: names.map(n => (arg: n, "data-denote-arg": n)),
+    bracket: bracket,
+    usage: "denote: " + id + " takes " + str(decl.arity) + " argument(s), got ",
   )
-  // Minimal bracketing: an argument that is itself a compound occurrence gets
-  // parentheses, unless that symbol is tight or this position is delimited.
-  let needs-brackets = args.enumerate().map(((i, x)) => {
+}
+
+// The occurrence of a symbol with the given arguments.
+#let _make(decl, prep, ..call) = {
+  let named = call.named()
+  if named.len() > 0 {
+    if named.at("denote-meta", default: false) { return decl }
+    assert(false, message: "denote: " + decl.id + " takes no named arguments")
+  }
+  let args = call.pos()
+  if args.len() != decl.arity { assert(false, message: prep.usage + str(args.len())) }
+  // One pass over the arguments gives their speech, their structure for the
+  // metadata, and the content shown for them.
+  let speeches = ()
+  let structure = ()
+  let shown = ()
+  for (i, x) in args.enumerate() {
     let inner = occ-info(x)
-    let wanted = if type(decl.bracket) == array { decl.bracket.at(i) } else { decl.bracket != false }
-    wanted and inner != none and inner.arity > 0 and not inner.tight
-  })
-  // A bracketed argument is spoken in brackets too, so alt text is unambiguous.
-  let speeches = args.zip(needs-brackets).map(((x, br)) => if br { "(" + speak(x) + ")" } else { speak(x) })
+    // Minimal bracketing: an argument that is itself a compound occurrence
+    // gets parentheses, unless that symbol is tight or this position is
+    // delimited. A bracketed argument is spoken in brackets too, so alt text
+    // is unambiguous.
+    let br = prep.bracket.at(i) and inner != none and inner.arity > 0 and not inner.tight
+    let s = if inner == none { speak(x) } else { inner.speech }
+    speeches.push(if br { "(" + s + ")" } else { s })
+    structure.push(if inner == none { (text: s) } else { (symbol: inner.symbol, args: inner.args) })
+    if type(x) == content and x.func() == math.equation { x = x.body }
+    // Brackets go inside the argument wrapper, so that assistive technology
+    // reads the grouping.
+    shown.push(if br { $(#x)$.body } else { x })
+  }
   let speech = if type(decl.speech) == function { (decl.speech)(..speeches) }
     else if type(decl.speech) == str { decl.speech }
     else if decl.arity == 0 { decl.name }
@@ -85,29 +115,23 @@
     kind: decl.kind,
     arity: decl.arity,
     tight: decl.tight,
-    args: args.map(_structure),
+    args: structure,
     speech: speech,
   )
-  let intent = _intent(decl)
   let body = context {
-    let is-html = target() == "html"
-    show <denote-comp>: it => _resolve-comp(decl.id, is-html, it)
-    let shown = args.zip(needs-brackets).enumerate().map(((i, (x, br))) => {
-      let x = unwrap(x)
-      // Brackets go inside the argument wrapper, so that assistive
-      // technology reads the grouping.
-      if br { x = $(#x)$.body }
-      if is-html { x = _html-arg(arg-name(i), x) }
-      x
-    })
-    let n = unwrap((decl.notation)(..shown))
-    if decl.arity == 0 { n = comp(n) }
-    if is-html {
-      let attrs = ("data-denote-symbol": decl.id, "data-denote-kind": decl.kind)
-      if intent != none { attrs.insert("intent", intent) }
-      n = html.elem("mrow", attrs: attrs, n)
+    if target() == "html" {
+      let wrapped = ()
+      for (x, attrs) in shown.zip(prep.arg-attrs) { wrapped.push(html.elem("mrow", attrs: attrs, x)) }
+      let n = unwrap((decl.notation)(..wrapped))
+      if decl.arity == 0 { n = comp(n) }
+      show <denote-comp>: prep.resolve-html
+      html.elem("mrow", attrs: prep.attrs, n)
+    } else {
+      let n = unwrap((decl.notation)(..shown))
+      if decl.arity == 0 { n = comp(n) }
+      show <denote-comp>: prep.resolve-pdf
+      n
     }
-    n
   }
   if decl.class != none { body = math.class(decl.class, body) }
   [#metadata(info)<denote-occ>#body]
@@ -133,7 +157,8 @@
     bracket: bracket,
     class: class,
   )
-  if args == 0 { _make(decl) } else { (..call) => _make(decl, ..call) }
+  let prep = _prepare(decl)
+  if args == 0 { _make(decl, prep) } else { (..call) => _make(decl, prep, ..call) }
 }
 
 /// Declare a constant symbol. Returns a function taking `args` arguments,

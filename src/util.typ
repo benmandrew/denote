@@ -9,16 +9,14 @@
 /// The occurrence information of `c`, or `none` if `c` is not an occurrence.
 #let occ-info(c) = {
   if type(c) != content { return none }
-  let c = unwrap(c)
-  if c.func() == metadata {
-    if c.at("label", default: none) == <denote-occ> { return c.value }
-    return none
-  }
+  let c = if c.func() == math.equation { c.body } else { c }
   if c.has("children") {
-    let ch = c.children.filter(x => x.func() != _space)
-    if ch.len() > 0 and ch.first().func() == metadata { return occ-info(ch.first()) }
+    // An occurrence is a sequence whose first child, after spaces, is its metadata.
+    for x in c.children {
+      if x.func() != _space { c = x; break }
+    }
   }
-  none
+  if c.func() == metadata and c.at("label", default: none) == <denote-occ> { c.value } else { none }
 }
 
 /// Plain-text reading of content that is not an occurrence.

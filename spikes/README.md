@@ -60,6 +60,15 @@ An intent reference reads only the subtree that carries `arg`, so brackets outsi
 
 `constant-argument.mathml` holds the same failure without Typst: equations 0 to 4 fail, 5 to 8 are read. `mathcat-issue.md` is a draft bug report for MathCAT; it is not filed.
 
+`nested-arg.typ` and `nested-arg.mathml` show a second failure with the same exit status. When an argument's only content is another element with `arg`, MathCAT 0.7.8 (rules v0.7.7) fails, whether or not the inner element has an intent. `denote` gives this shape when an argument is an occurrence without an intent whose notation adds nothing to MathML, such as `overline(#a)`: Typst 0.15.1 drops overline from MathML. Under a generic intent such as `f`, an argument in any position fails; under `composed-with` and `plus` only the last one does. `speak.py` on `nested-arg.typ` gives:
+
+- 0 `gop(a, bar(b))`: fails
+- 1 `gop(bar(a), b)`: "a composed with b"
+- 2 `nadd(a, bar(b))`: fails
+- 3 `ginv(bar(a))`: "a inverse"
+
+`nested-arg.mathml`: equations 0 to 4 and 7 fail, 5 and 6 are read. Equation 6 is read because the inner `arg` has the same name as the outer one. The draft issue does not cover this failure yet.
+
 ## `phase1/`: Phase 1 investigation
 
 See `../findings.md` for the results.

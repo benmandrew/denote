@@ -31,6 +31,12 @@ if [ -n "${MATHCAT:-}" ] && [ -n "${MATHCAT_RULES:-}" ]; then
   python3 -I intent/speak.py "$out/ca.html"
   python3 -I intent/speak.py intent/constant-argument.mathml
 else echo "skipped: set MATHCAT and MATHCAT_RULES (see tests/README.md)"; fi
+echo "== intent: argument holding only another arg (expected: 0 and 2 fail, 1 and 3 are read; then 0-4 and 7 fail, 5 and 6 are read)"
+if [ -n "${MATHCAT:-}" ] && [ -n "${MATHCAT_RULES:-}" ]; then
+  typst compile --root .. --features html --format html intent/nested-arg.typ "$out/na.html" 2>/dev/null
+  python3 -I intent/speak.py "$out/na.html"
+  python3 -I intent/speak.py intent/nested-arg.mathml
+else echo "skipped: set MATHCAT and MATHCAT_RULES (see tests/README.md)"; fi
 echo "== fuzz: component as script base (expected: label, metadata and comp differ; comp-x and comp-sup same)"
 for v in ref label metadata comp ref-x comp-x ref-sup comp-sup; do
   typst compile --root .. --input v=$v fuzz/script-base.typ "$out/script-base-$v.pdf"

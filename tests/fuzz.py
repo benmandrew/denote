@@ -626,16 +626,23 @@ def check_intent(node, t, where):
 
 
 def mathcat_crashes(t):
-    """MathCAT 0.7.8 (and `main` at a9a81c0) fails when the last argument of
-    an intent read by its generic rule is a constant: an occurrence with a
-    zero-argument intent. Every concept name the fuzzer makes is read by the
-    generic rule. See spikes/intent/mathcat-issue.md."""
+    """MathCAT 0.7.8 (and `main` at a9a81c0) fails on two shapes, for intents
+    read by its generic rule, as every concept name the fuzzer makes is:
+
+    - the last argument is a constant: an occurrence with a zero-argument
+      intent (spikes/intent/constant-argument.typ, mathcat-issue.md);
+    - an argument holds only another element with `arg`. An overline without
+      an intent gives this, because Typst 0.15.1 drops overline from MathML
+      (spikes/intent/nested-arg.typ)."""
     if t[0] == "leaf":
         return False
     sym, kids = t[1], t[2]
-    last = kids[-1] if kids else None
-    if sym.intent_value() and last and last[0] == "occ" and last[1].arity == 0 and last[1].intent_value():
-        return True
+    if sym.intent_value() and kids:
+        last = kids[-1]
+        if last[0] == "occ" and last[1].arity == 0 and last[1].intent_value():
+            return True
+        if any(k[0] == "occ" and k[1].shape.key == "overline" and not k[1].intent_value() for k in kids):
+            return True
     return any(mathcat_crashes(k) for k in kids)
 
 

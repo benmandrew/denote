@@ -20,3 +20,8 @@ echo "== stable: metadata query and PDF/UA-1 alt text"
 typst eval 'query(<denote-occ>).map(it => it.value)' --in stable/query-metadata.typ
 typst compile --pdf-standard ua-1 stable/alt-show-rule.typ "$out/a.pdf" 2>&1 | head -1
 typst compile --pdf-standard ua-1 stable/alt-wrapper.typ "$out/b.pdf" && echo "alt-wrapper: PDF/UA-1 ok"
+echo "== intent: bracket placement read by MathCAT (expected: only eq 0 says open paren)"
+if [ -n "${MATHCAT:-}" ] && [ -n "${MATHCAT_RULES:-}" ]; then
+  typst compile --features html --format html intent/bracket-placement.typ "$out/bp.html" 2>/dev/null
+  python3 -I intent/speak.py "$out/bp.html"
+else echo "skipped: set MATHCAT and MATHCAT_RULES (see tests/README.md)"; fi

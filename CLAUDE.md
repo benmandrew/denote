@@ -16,7 +16,7 @@ A Typst package that gives mathematical symbols a semantic identity separate fro
 
 - Ground every claim about Typst internals or other packages in a source (code, docs, issue) or a test document. Mark unverified claims as unverified.
 - Each verified fact has a test document in `spikes/`, listed in `spikes/README.md`. Run `spikes/run.sh` to reproduce them.
-- Compare PDF layout by the MD5 hash of PNG output against a hand-written reference.
+- Compare PDF layout against a hand-written reference by the PDF page content streams. PNG output can differ by 1/255 when a maths row holds a zero-size item (`spikes/layout/png-drift.typ`), so a PNG hash is not enough.
 - Read semantic output with `typst eval 'query(<label>)…' --in doc.typ`. `typst query` is deprecated in 0.15.1.
 
 ## Working rules
@@ -25,3 +25,9 @@ A Typst package that gives mathematical symbols a semantic identity separate fro
 - Do not open upstream issues or PRs, publish packages, or contact maintainers. List these as recommendations for Ben.
 - Package layout and `typst.toml` follow Typst Universe conventions.
 - Prose (README, findings, docs) uses British spelling and Plain English.
+
+## Tests
+
+- Run `python3 -I tests/run.py` from the repository root; `--update` rewrites expected outputs, and a word after the options filters by path. @tests/README.md describes each kind of test.
+- Speech tests need MathCAT: set `MATHCAT` and `MATHCAT_RULES` (install steps in `tests/README.md`). Without them they are skipped.
+- Repeat the browser calibration in `tests/README.md` whenever the Typst version changes.

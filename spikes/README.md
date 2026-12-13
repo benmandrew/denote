@@ -31,13 +31,22 @@ Compile with `typst compile --features html --format html`.
 - `elem-in-math.typ`: `html.elem` inside maths passes `intent` through; `html.elem("mo", …)` nests `<mo>` in `<mo>`.
 - `component-spacing.typ`: a wrapped component loses its operator spacing; `math.class` restores it as `<mspace>`.
 - `operator-forms.typ`: which operators Typst gives explicit spacing, and which it leaves to the browser.
-- `check_spacing.py`, `spacing-ref.typ`, `spacing-denote.typ`: prototype of the browser-free spacing checker. Expected result: equation 0 (`∘` with `math.class`) is equivalent; equations 1 and 2 (`+`) differ, because the prototype has no operator dictionary yet and a wrapped `+` gets `form="prefix"`.
+- `check_spacing.py`, `spacing-ref.typ`, `spacing-denote.typ`: prototype of the browser-free spacing checker. Expected result: equation 0 (`∘` with `math.class`) is equivalent; equations 1 and 2 (`+`) differ, because the prototype has no operator dictionary yet and a wrapped `+` gets `form="prefix"`. The package checker, `tests/tools/check_spacing.py`, has the dictionary: on the same pair it reports only equation 2 (a wrapped `+` with no class), and Firefox 153 and Chrome 158 agree (`tests/README.md`, calibration).
 
 ## `stable/`: semantic output without experimental features
 
 - `query-metadata.typ`: occurrence metadata read back with `typst eval`.
 - `alt-show-rule.typ`: alt text set by a show rule; the text is right but PDF/UA-1 fails.
 - `alt-wrapper.typ`: alt text set by an explicit equation wrapper; PDF/UA-1 passes and the layout is unchanged.
+
+## `intent/`: how MathCAT reads `intent`
+
+`bracket-placement.typ` writes `(a ∘ b)⁻¹` twice, with `intent="inverse($x)"` on the outer row and `intent="composed-with($a,$b)"` on the inner one. In equation 0 the brackets are inside the `arg="x"` wrapper; in equation 1 they are outside it. `speak.py` reads each equation with MathCAT 0.7.8 (rules v0.7.7):
+
+- 0: "inverse of open paren a composed with b, close paren"
+- 1: "inverse of a composed with b"
+
+An intent reference reads only the subtree that carries `arg`, so brackets outside it are not spoken. `denote` puts the brackets of a bracketed argument inside the `arg` wrapper.
 
 ## `phase1/`: Phase 1 investigation
 

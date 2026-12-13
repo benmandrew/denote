@@ -22,6 +22,8 @@ Each file renders `a ∘ b⁻¹` in a different way. `run.sh` prints the MD5 of 
 | `target-guard.typ` | `html.elem` guarded by `target()` | Same, and compiles without `--features html` |
 | `nesting-without-brackets.typ` | `ginv(gop(a, b))` next to `gop(a, ginv(b))` | Both render as `a ∘ b⁻¹` |
 
+`png-drift.typ` repeats `$ #metadata(none) a compose b^(-1) $` 9 times, and `png-drift-ref.typ` repeats the same equation without `metadata`. `png-drift.py` compiles both to PDF and to PNG at 300 ppi. The PDF page content streams are byte-identical, and 263 PNG pixels differ by 1/255. A single equation at the default resolution, as in the table above, happens to give equal hashes. For this reason the package tests compare PDF content and allow 1/255 in PNG.
+
 ## `html/`: MathML output
 
 Compile with `typst compile --features html --format html`.

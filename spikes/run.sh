@@ -5,11 +5,14 @@ cd "$(dirname "$0")"
 out=$(mktemp -d)
 echo "== layout: MD5 of PNG output (same hash as hand-written = layout unchanged)"
 for f in layout/*.typ; do
+  case "$f" in layout/png-drift*) continue;; esac
   flags=""; [ "$f" = layout/html-elem-in-paged.typ ] && flags="--features html"
   if typst compile $flags "$f" "$out/x.png" 2>/dev/null; then
     printf '%s  %s\n' "$(md5 -q "$out/x.png" 2>/dev/null || md5sum "$out/x.png" | cut -d' ' -f1)" "$f"
   else printf 'compile error  %s\n' "$f"; fi
 done
+echo "== layout: PNG drift (expected: PDF identical, some pixels differ by 1/255)"
+python3 -I layout/png-drift.py "$out"
 echo "== html: spacing checker (expected: eq 0 passes, eq 1 and eq 2 differ)"
 for f in spacing-ref spacing-denote; do typst compile --features html --format html "html/$f.typ" "$out/$f.html" 2>/dev/null; done
 python3 -I html/check_spacing.py "$out/spacing-ref.html" "$out/spacing-denote.html"

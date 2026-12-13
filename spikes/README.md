@@ -62,6 +62,8 @@ See `../findings.md` for the results.
 
 - `dict-call.typ`: a function held in a dictionary cannot be called as `group.op(a, b)`, in maths or in code ("cannot directly call dictionary keys as functions"). `dict-call-parens.typ`: `#(group.op)($a$, $b$)` compiles. A namespace therefore cannot hand out constructors as fields, and `denote` uses `symdef(ns, name, …)`.
 - `bench.typ`: compile time of 1,000 equations, `a ∘ b⁻¹ = e` by hand (`--input variant=ref`) or `gop(a, ginv(b)) = gid` through `denote`. Results are in `findings.md`.
+- `bench-varied.typ`: as `bench.typ`, but each equation has its own variable, so memoisation cannot reuse results between equations.
+- `bundle-html.typ`: bundle export refuses an HTML document without `--features html`. With `typst eval '"html" in dictionary(std)'` (false without the feature, true with it), this shows that `target()` can only be `"html"` when `html` is defined. `denote` skips `context` in that case.
 
 ## `tinymist/`: editor support
 

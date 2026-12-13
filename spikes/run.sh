@@ -28,3 +28,7 @@ else echo "skipped: set MATHCAT and MATHCAT_RULES (see tests/README.md)"; fi
 echo "== phase2: dictionary call (expected: error, then ok)"
 typst compile phase2/dict-call.typ "$out/d.pdf" 2>&1 | head -1
 typst compile phase2/dict-call-parens.typ "$out/e.pdf" && echo "dict-call-parens: ok"
+echo "== phase2: html feature detection (expected: false, true, then an error that html export needs the html feature)"
+typst eval '"html" in dictionary(std)'
+typst eval --features html '"html" in dictionary(std)'
+typst compile --features bundle --format bundle phase2/bundle-html.typ "$out/bundle" 2>&1 | head -1

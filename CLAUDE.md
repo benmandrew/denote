@@ -6,7 +6,7 @@ A Typst package that gives mathematical symbols a semantic identity separate fro
 
 - **Typst version.** Pinned to 0.15.1. Every claim about Typst behaviour names the version it was tested on.
 - **Core.** Uses only stable Typst features and compiles with a plain `typst compile` to PDF. Experimental features that ship in a stable release behind `--features` count as released, but the core must not depend on one.
-- **HTML extension.** All `html.elem` code runs only inside `context { if target() == "html" { … } }`, so the core compiles without `--features html`.
+- **HTML extension.** `html.elem` code runs only when `"html" in dictionary(std)`, and HTML output reaches the document only through `context { if target() == "html" { … } }`, so the core compiles without `--features html`. Without the feature, `target()` cannot be `"html"` (`spikes/phase2/bundle-html.typ`), so occurrences skip `context`.
 - **Layout neutrality.** With all styling off, PDF output is pixel-identical to the hand-written notation, and HTML output has identical browser spacing. Do not use `box` around components: it changes the layout.
 - **Notation function names.** Two or more letters. A single-letter call such as `f(a)` in maths is typeset as text.
 - **MathML wrappers.** Use `mrow`. `html.elem("mo", …)` nests `<mo>` in `<mo>`.

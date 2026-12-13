@@ -184,9 +184,9 @@ Input needs the MathML namespace. The rules and binary versions differ by one pa
 1. *Symbols* are functions returned by `symdef(ns, name, args:, notation:, speech:, intent:, …)` (renamed in Phase 2, see below); a 0-ary symbol is content. Calling a symbol with `denote-meta: true` returns its declaration, so `highlight`, `links` and `declare` accept the symbol itself.
 2. *Modules* are namespaces: `namespace("algebra/group")` returns a value that `symdef` and `vardef` take as their first argument and use to prefix the identity.
 3. *Occurrences* are `[#metadata(info)<denote-occ>#body]`. `info` holds the identity, kind, arity, argument structure and the finished speech string, so it is JSON-serialisable and alt text needs no lookup.
-4. *Components* are resolved by a show rule scoped to each occurrence, into per-symbol labels `denote:<id>`. Highlighting and linking are show rules on those labels.
+4. *Components* are resolved by a show rule scoped to each occurrence, into per-symbol labels `denote:<id>`. Highlighting and linking are show rules on those labels. A symbol without arguments is labelled once, at declaration.
 5. *Alt text* comes from `deq(…)` per equation or from a document-level `#show: alt-text` rewrite; the rewrite misses equations inside `context`.
-6. *HTML* runs only under `target() == "html"`. An occurrence is `<mrow intent data-denote-symbol>`, each argument is `<mrow arg data-denote-arg>`, and each component is `<mrow data-denote-comp>`, wrapped in `math.class` when the author gives a class.
+6. *HTML* is built at evaluation time only when the `html` feature is on, and reaches the document only under `target() == "html"`. Without the feature an occurrence has no `context` element. An occurrence is `<mrow intent data-denote-symbol>`, each argument is `<mrow arg data-denote-arg>`, and each component is `<mrow data-denote-comp>`, wrapped in `math.class` when the author gives a class.
 7. *Tests* use a Python standard-library runner. Tytanic cannot run HTML tests or pass `--features` ([tytanic#200](https://github.com/typst-community/tytanic/issues/200), [#267](https://github.com/typst-community/tytanic/issues/267)), and one runner for both targets is simpler.
 
 ## Phase 2 discoveries
@@ -201,7 +201,16 @@ These came up while building the package, on Typst 0.15.1 unless stated otherwis
 
 **Browser calibration.** The spacing checker agrees with Chrome 158 and Firefox 153 on all 19 equation pairs in `tests/cases/` and on the negative control, where a wrapped `+` with no class moves glyphs by 7.094 px in Chrome and 7.100 px in Firefox. Firefox includes an operator's `lspace` and `rspace` in the `<mo>` element box, so the calibration page measures the text of each token with a DOM Range. Script bases wrapped in `<mrow arg>` keep the same superscript position in both browsers. The method and results are in `tests/README.md`.
 
-**Compile time.** 1,000 equations of `gop(a, ginv(b)) = gid` take 123.3 ms to PDF against 92.1 ms by hand, and 108.7 ms to HTML against 30.8 ms by hand. These are means of 10 runs of `hyperfine -N -w 2 -r 10 "typst compile --root ../.. --input variant=ref|denote bench.typ out.pdf"` in `spikes/phase2/`, with `--features html --format html` for HTML.
+**Compile time.** The benchmarks are `spikes/phase2/bench.typ`, 1,000 copies of `gop(a, ginv(b)) = gid`, and `bench-varied.typ`, 1,000 equations that each have their own variable, so that memoisation cannot reuse results. Each figure is the median of 30 runs of `hyperfine -N -w 3 -r 30 "typst compile --root ../.. --input variant=ref|denote bench.typ out.pdf"`, with `--features html --format html` for HTML, on Typst 0.15.1. "Before" is commit `fe3f14e`; "after" is the evaluation-time rework in the commits that follow it.
+
+| Benchmark | Output | By hand (ms) | Before (ms) | After (ms) | After, `--ignore-system-fonts` (ms) |
+| --- | --- | --- | --- | --- | --- |
+| repeated | PDF | 93.3 | 124.4 | 108.4 | 48.9 (by hand 33.5) |
+| repeated | HTML | 31.8 | 110.0 | 93.8 | 94.9 (by hand 31.7) |
+| varied | PDF | 97.3 | 193.1 | 138.8 | 79.4 (by hand 37.8) |
+| varied | HTML | 37.9 | 185.4 | 127.9 | 127.2 (by hand 37.9) |
+
+PDF export scans system fonts for about 60 ms, and `--ignore-system-fonts` removes that. Without it, the PDF overhead of `denote` on the varied benchmark falls from 93.9 ms to 41.6 ms. The rework computes everything about a symbol once, at declaration, builds each occurrence's notation at evaluation time, and leaves out the `context` element when the `html` feature is off, since `target()` cannot then be `"html"` (`spikes/phase2/bundle-html.typ`). The `--timings` trace of the remaining cost shows script evaluation in `_make`, and in HTML the extra MathML elements the output needs: nine per equation, against five by hand. A PDF build with `--features html` takes the `context` path, with a mean of 99.5 ms on the varied benchmark without system fonts.
 
 **Speech text.** MathCAT reads an open concept name from `intent: auto` as words, so `nle` in `tests/symbols.typ`, declared in namespace `arith`, is read as "arith le of …" (`tests/speech/group.txt`, line 5). A notation author who wants good speech should give a core concept name, such as `composed-with`, or a function.
 

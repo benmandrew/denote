@@ -86,3 +86,10 @@ See `../findings.md` for the results.
 ## `tinymist/`: editor support
 
 `client.py` is a minimal Language Server Protocol client that sends hover, definition, completion and signature-help requests for the documents in `work/`. Run with `TINYMIST=<path to tinymist> python3 -I tinymist/client.py`.
+
+## `fuzz/`: found by the property-based tests
+
+Run with Typst 0.15.1; `compare.py` reads the PDF pages written by `run.sh`.
+
+- `script-base.typ`: a label or `metadata` on the base of a subscript moves the subscript when the base glyph has an italic correction. `P_e` with a labelled `P` is 17.391 pt wide instead of 14.751 pt; `metadata` beside `P` gives 16.280 pt, and `comp($P$)` gives the same as the label. `x_e` and `P^e` are unchanged. Typst shifts a subscript left by the base's italic correction (`crates/typst-layout/src/math/scripts.rs:222-227`), and a base that is not a single glyph is a frame whose italic correction is zero (`math/fragment/mod.rs:244`). So a component that is the base of a subscript, such as `#comp($P$)_(#a)`, is not layout-neutral.
+- `nested-scripts.typ`: in HTML, `x_1^(-1)` and a plain function `plain(x_1)` with `plain(a) = $#a^(-1)$` both give `<msubsup>`, because Typst merges the scripts. `ginv(x_1)` gives `<msup>` around `<mrow arg="a"><msub>…`, because the `arg` wrapper stops the merge, and the spacing checker reports the pair as different. PDF output is the same for all three.

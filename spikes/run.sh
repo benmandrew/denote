@@ -31,6 +31,14 @@ if [ -n "${MATHCAT:-}" ] && [ -n "${MATHCAT_RULES:-}" ]; then
   python3 -I intent/speak.py "$out/ca.html"
   python3 -I intent/speak.py intent/constant-argument.mathml
 else echo "skipped: set MATHCAT and MATHCAT_RULES (see tests/README.md)"; fi
+echo "== fuzz: component as script base (expected: label, metadata and comp differ; comp-x and comp-sup same)"
+for v in ref label metadata comp ref-x comp-x ref-sup comp-sup; do
+  typst compile --root .. --input v=$v fuzz/script-base.typ "$out/script-base-$v.pdf"
+done
+python3 -I fuzz/compare.py "$out"
+echo "== fuzz: nested scripts in HTML (expected: msubsup, msubsup, then msup around msub)"
+typst compile --root .. --features html --format html fuzz/nested-scripts.typ "$out/ns.html" 2>/dev/null
+grep -o '<math[^>]*><[a-z]*\( [^>]*\)\?><[a-z]*\( [^>]*\)\?>' "$out/ns.html"
 echo "== phase2: dictionary call (expected: error, then ok)"
 typst compile phase2/dict-call.typ "$out/d.pdf" 2>&1 | head -1
 typst compile phase2/dict-call-parens.typ "$out/e.pdf" && echo "dict-call-parens: ok"

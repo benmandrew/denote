@@ -237,6 +237,13 @@ Distinct alt texts in one block still cost the square of their number, because o
 
 **Precedence.** A symbol may declare `prec`, a number where higher binds tighter, and `assoc`, `"left"` or `"right"`. A compound argument gets no brackets when both symbols have a precedence and the argument's is higher, or equal on the side `assoc` names. In every other case it gets brackets as in v0.1, including whenever either symbol has no precedence, so v0.1 declarations render as before. `tight` stays, as a precedence above every number. The rule only reads the `prec` stored in the argument's occurrence metadata, so it adds no lookup. Layout pairs in `tests/cases/notation.typ` cover left associativity, mixed levels, prefix negation and a symbol without a precedence inside one with a precedence. sTeX also gives notations precedences; its rules were not compared with these (*unverified*).
 
+**Found by the property-based tests** (`tests/fuzz.py`, Typst 0.15.1):
+
+- *Symbol arguments in alt text.* `nadd(alpha, b)` gave the alt text `symbol("α") plus b`, and `arrow.r` printed every variant of the arrow: in maths a symbol argument is a `symbol` value, not content, and `speak` fell back to `repr`. Fixed; `tests/query/alt.typ` covers it.
+- *A component as the base of a subscript* is not layout-neutral when the glyph has an italic correction: `#comp($P$)_(#a)` moves the subscript 2.64 pt to the right (`spikes/fuzz/script-base.typ`). A label alone does it, so any per-symbol label on a script base has the same effect. Open.
+- *Scripts on an argument that already has scripts* are not merged in HTML: `ginv(x_1)` gives `<msup>` around `<msub>` where hand-written `x_1^(-1)` gives `<msubsup>` (`spikes/fuzz/nested-scripts.typ`). The `arg` wrapper causes it, and the intent needs that wrapper. PDF is not affected. Not checked in a browser. Open.
+- *MathCAT* fails on an intent read by its generic rule whose last argument is a constant (`spikes/intent/constant-argument.typ`); see the recommendations below.
+
 ## Upstream recommendations for Ben
 
 These are suggestions only; nothing was filed.
@@ -249,6 +256,7 @@ These are suggestions only; nothing was filed.
 - New issue: emit `alttext` (or similar) on `<math>` from `math.equation(alt:)` in HTML export.
 - Tytanic #200 and #267: HTML tests and `--features`.
 - Tinymist: hover and definition for namespaced calls in maths (`group.op(…)`).
+- New Typst issue: keep a glyph's italic correction when it is the base of a subscript but carries a label or sits next to `metadata` (`spikes/fuzz/script-base.typ`). Without this, no introspectable marker on a script base is layout-neutral.
 - New MathCAT issue: MathCAT 0.7.8 and `main` (a9a81c0) fail with "as_element: internal error" when the last argument of an intent read by the generic rule is a constant, so `pair(a, gid)` gets no speech. Reproducer and draft text: `spikes/intent/constant-argument.*` and `spikes/intent/mathcat-issue.md`. Searched on 2026-12-13: no open or closed issue reports it.
 
 ## Open questions and decisions

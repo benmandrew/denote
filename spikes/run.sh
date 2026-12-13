@@ -1,0 +1,19 @@
+#!/bin/sh
+# Re-run the Phase 0 spikes. Needs Typst 0.15.1 and python3.
+set -u
+cd "$(dirname "$0")"
+out=$(mktemp -d)
+echo "== layout: MD5 of PNG output (same hash as hand-written = layout unchanged)"
+for f in layout/*.typ; do
+  flags=""; [ "$f" = layout/html-elem-in-paged.typ ] && flags="--features html"
+  if typst compile $flags "$f" "$out/x.png" 2>/dev/null; then
+    printf '%s  %s\n' "$(md5 -q "$out/x.png" 2>/dev/null || md5sum "$out/x.png" | cut -d' ' -f1)" "$f"
+  else printf 'compile error  %s\n' "$f"; fi
+done
+echo "== html: spacing checker (expected: eq 0 passes, eq 1 and eq 2 differ)"
+for f in spacing-ref spacing-denote; do typst compile --features html --format html "html/$f.typ" "$out/$f.html" 2>/dev/null; done
+python3 -I html/check_spacing.py "$out/spacing-ref.html" "$out/spacing-denote.html"
+echo "== stable: metadata query and PDF/UA-1 alt text"
+typst eval 'query(<denote-occ>).map(it => it.value)' --in stable/query-metadata.typ
+typst compile --pdf-standard ua-1 stable/alt-show-rule.typ "$out/a.pdf" 2>&1 | head -1
+typst compile --pdf-standard ua-1 stable/alt-wrapper.typ "$out/b.pdf" && echo "alt-wrapper: PDF/UA-1 ok"

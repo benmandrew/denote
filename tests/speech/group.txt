@@ -1,0 +1,7 @@
+a composed with b inverse, is equal to identity
+open paren a composed with b, close paren inverse
+open paren a composed with b, close paren composed with c
+open paren, composition of f comma, g, close paren of x
+arith le of divide of a comma, b plus c comma, x
+composition of f comma, g
+a plus b

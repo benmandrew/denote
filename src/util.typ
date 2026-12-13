@@ -1,0 +1,64 @@
+// Helpers shared by the rest of the package.
+
+/// The body of a nested `$…$`, or the content unchanged. Inside maths a
+/// nested equation is flattened and loses its label, so labels go on the body.
+#let unwrap(c) = if type(c) == content and c.func() == math.equation { c.body } else { c }
+
+#let _space = [ ].func()
+
+/// The occurrence information of `c`, or `none` if `c` is not an occurrence.
+#let occ-info(c) = {
+  if type(c) != content { return none }
+  let c = unwrap(c)
+  if c.func() == metadata {
+    if c.at("label", default: none) == <denote-occ> { return c.value }
+    return none
+  }
+  if c.has("children") {
+    let ch = c.children.filter(x => x.func() != _space)
+    if ch.len() > 0 and ch.first().func() == metadata { return occ-info(ch.first()) }
+  }
+  none
+}
+
+/// Plain-text reading of content that is not an occurrence.
+#let _plain(c, speak) = {
+  let f = c.func()
+  if f == metadata { return "" }
+  if f == math.equation { return speak(c.body) }
+  if f == math.attach {
+    let parts = (speak(c.base),)
+    let b = c.at("b", default: none)
+    let t = c.at("t", default: none)
+    if b != none { parts.push("sub " + speak(b)) }
+    if t != none { parts.push("to the " + speak(t)) }
+    return parts.join(" ")
+  }
+  if f == math.frac { return speak(c.num) + " over " + speak(c.denom) }
+  if c.has("children") {
+    return c.children.map(speak).filter(s => s != "").join(" ", default: "")
+  }
+  if c.has("text") and type(c.text) == str { return c.text }
+  if c.has("body") { return speak(c.body) }
+  if c.has("child") { return speak(c.child) }
+  ""
+}
+
+/// Spoken form of `c`: the stored speech of an occurrence, else plain text.
+#let speak(c) = {
+  if c == none { return "" }
+  if type(c) == str { return c }
+  if type(c) != content { return repr(c) }
+  let info = occ-info(c)
+  if info != none { return info.speech }
+  _plain(c, speak)
+}
+
+/// Turn an identity into a valid MathML intent concept name (an NCName).
+#let concept-name(id) = {
+  let s = lower(id).replace(regex("[^a-z0-9._-]"), "-")
+  if s.len() == 0 or s.match(regex("^[a-z]")) == none { "x-" + s } else { s }
+}
+
+/// Positional argument names: a, b, …, z, then a27, a28, ….
+#let arg-name(i) = if i < 26 { "abcdefghijklmnopqrstuvwxyz".at(i) } else { "a" + str(i + 1) }

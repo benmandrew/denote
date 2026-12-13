@@ -1,0 +1,25 @@
+[
+  {
+    "id": "algebra/group?op",
+    "namespace": "algebra/group",
+    "name": "op",
+    "kind": "constant",
+    "arity": 2,
+    "notation": "(..) => ..",
+    "speech": "(..) => ..",
+    "intent": "composed-with",
+    "tight": false,
+    "bracket": "auto",
+    "class": null
+  },
+  {
+    "id": "algebra/group?id",
+    "namespace": "algebra/group",
+    "name": "id",
+    "kind": "constant",
+    "arity": 0
+  },
+  "algebra/group?inv",
+  "x?y",
+  "denote:sets/function?comp"
+]

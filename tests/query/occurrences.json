@@ -1,0 +1,102 @@
+[
+  {
+    "symbol": "algebra/group?op",
+    "namespace": "algebra/group",
+    "name": "op",
+    "kind": "constant",
+    "arity": 2,
+    "tight": false,
+    "args": [
+      {
+        "text": "a"
+      },
+      {
+        "symbol": "algebra/group?inv",
+        "args": [
+          {
+            "text": "b"
+          }
+        ]
+      }
+    ],
+    "speech": "a composed with the inverse of b"
+  },
+  {
+    "symbol": "algebra/group?inv",
+    "namespace": "algebra/group",
+    "name": "inv",
+    "kind": "constant",
+    "arity": 1,
+    "tight": true,
+    "args": [
+      {
+        "text": "b"
+      }
+    ],
+    "speech": "the inverse of b"
+  },
+  {
+    "symbol": "algebra/group?id",
+    "namespace": "algebra/group",
+    "name": "id",
+    "kind": "constant",
+    "arity": 0,
+    "tight": false,
+    "args": [],
+    "speech": "the identity"
+  },
+  {
+    "symbol": "sets/function?app",
+    "namespace": "sets/function",
+    "name": "app",
+    "kind": "constant",
+    "arity": 2,
+    "tight": true,
+    "args": [
+      {
+        "text": "(..) => .."
+      },
+      {
+        "symbol": "arith?add",
+        "args": [
+          {
+            "symbol": "x",
+            "args": []
+          },
+          {
+            "text": "1"
+          }
+        ]
+      }
+    ],
+    "speech": "(..) => .. of x plus 1"
+  },
+  {
+    "symbol": "arith?add",
+    "namespace": "arith",
+    "name": "add",
+    "kind": "constant",
+    "arity": 2,
+    "tight": false,
+    "args": [
+      {
+        "symbol": "x",
+        "args": []
+      },
+      {
+        "text": "1"
+      }
+    ],
+    "speech": "x plus 1"
+  },
+  {
+    "symbol": "x",
+    "namespace": null,
+    "name": "x",
+    "kind": "variable",
+    "arity": 0,
+    "tight": false,
+    "args": [],
+    "speech": "x"
+  }
+]

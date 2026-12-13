@@ -1,0 +1,185 @@
+// Symbols, namespaces, variables, components and occurrences.
+#import "util.typ": unwrap, occ-info, speak, concept-name, arg-name
+
+/// A namespace for symbols. The path becomes the first part of every
+/// identity: `namespace("algebra/group")` and name `op` give `algebra/group?op`.
+#let namespace(path) = {
+  assert(type(path) == str and path.len() > 0, message: "denote: namespace path must be a non-empty string")
+  (denote-namespace: true, path: path)
+}
+
+/// Mark the glyphs of a notation that are the symbol itself, as opposed to
+/// its arguments. These are the glyphs that get highlighted and linked.
+///
+/// - body (content): the component.
+/// - class (str, none): maths class for the component, such as "binary" or
+///   "relation". Give it for operator components: in HTML export the
+///   component is wrapped, and the wrapper only keeps operator spacing when
+///   the class is given.
+#let comp(body, class: none) = {
+  [#[#metadata((denote-comp: true, class: class))#unwrap(body)]<denote-comp>]
+}
+
+#let _symbol-elem = $+$.body.func()
+
+// Turn a `<denote-comp>` marker into a component labelled with its symbol.
+#let _resolve-comp(id, is-html, it) = {
+  let ch = it.children
+  let cls = ch.first().value.class
+  let body = ch.slice(1).join()
+  if is-html {
+    // A lone operator in a wrapper loses its spacing; only wrap it when
+    // `math.class` can restore that spacing.
+    if cls != none or body.func() != _symbol-elem {
+      body = html.elem("mrow", attrs: ("data-denote-comp": id), body)
+    }
+  }
+  if cls != none { body = math.class(cls, body) }
+  [#body#label("denote:" + id)]
+}
+
+// Wrap an argument for HTML: `<mrow arg="a" data-denote-arg="a">`.
+#let _html-arg(name, x) = html.elem("mrow", attrs: (arg: name, "data-denote-arg": name), x)
+
+// The intent attribute of an occurrence, or none.
+#let _intent(decl) = {
+  let it = decl.intent
+  if it == none { return none }
+  let refs = range(decl.arity).map(i => "$" + arg-name(i))
+  if type(it) == function { return it(..refs) }
+  let name = if it == auto { concept-name(decl.id) } else { it }
+  if decl.arity == 0 { name } else { name + "(" + refs.join(",") + ")" }
+}
+
+// Structure of an argument, for the occurrence metadata.
+#let _structure(x) = {
+  let info = occ-info(x)
+  if info == none { (text: speak(x)) } else { (symbol: info.symbol, args: info.args) }
+}
+
+#let _make(decl, ..call) = {
+  if call.named().at("denote-meta", default: false) { return decl }
+  assert(call.named().len() == 0, message: "denote: " + decl.id + " takes no named arguments")
+  let args = call.pos()
+  assert(
+    args.len() == decl.arity,
+    message: "denote: " + decl.id + " takes " + str(decl.arity) + " argument(s), got " + str(args.len()),
+  )
+  // Minimal bracketing: an argument that is itself a compound occurrence gets
+  // parentheses, unless that symbol is tight or this position is delimited.
+  let needs-brackets = args.enumerate().map(((i, x)) => {
+    let inner = occ-info(x)
+    let wanted = if type(decl.bracket) == array { decl.bracket.at(i) } else { decl.bracket != false }
+    wanted and inner != none and inner.arity > 0 and not inner.tight
+  })
+  // A bracketed argument is spoken in brackets too, so alt text is unambiguous.
+  let speeches = args.zip(needs-brackets).map(((x, br)) => if br { "(" + speak(x) + ")" } else { speak(x) })
+  let speech = if type(decl.speech) == function { (decl.speech)(..speeches) }
+    else if type(decl.speech) == str { decl.speech }
+    else if decl.arity == 0 { decl.name }
+    else { decl.name + " of " + speeches.join(" and ") }
+  let info = (
+    symbol: decl.id,
+    namespace: decl.namespace,
+    name: decl.name,
+    kind: decl.kind,
+    arity: decl.arity,
+    tight: decl.tight,
+    args: args.map(_structure),
+    speech: speech,
+  )
+  let intent = _intent(decl)
+  let body = context {
+    let is-html = target() == "html"
+    show <denote-comp>: it => _resolve-comp(decl.id, is-html, it)
+    let shown = args.zip(needs-brackets).enumerate().map(((i, (x, br))) => {
+      let x = unwrap(x)
+      // Brackets go inside the argument wrapper, so that assistive
+      // technology reads the grouping.
+      if br { x = $(#x)$.body }
+      if is-html { x = _html-arg(arg-name(i), x) }
+      x
+    })
+    let n = unwrap((decl.notation)(..shown))
+    if decl.arity == 0 { n = comp(n) }
+    if is-html {
+      let attrs = ("data-denote-symbol": decl.id, "data-denote-kind": decl.kind)
+      if intent != none { attrs.insert("intent", intent) }
+      n = html.elem("mrow", attrs: attrs, n)
+    }
+    n
+  }
+  if decl.class != none { body = math.class(decl.class, body) }
+  [#metadata(info)<denote-occ>#body]
+}
+
+#let _declare(kind, mod, name, args, notation, speech, intent, tight, bracket, class) = {
+  assert(type(name) == str and name.len() > 0, message: "denote: symbol name must be a non-empty string")
+  assert(mod == none or (type(mod) == dictionary and mod.at("denote-namespace", default: false)),
+    message: "denote: the first argument must be a namespace from `namespace(…)`, or none")
+  assert(type(args) == int and args >= 0, message: "denote: `args` must be a non-negative integer")
+  assert(notation != none, message: "denote: " + name + " needs a `notation`")
+  let notation = if type(notation) == function { notation } else { (..a) => notation }
+  let decl = (
+    id: if mod == none { name } else { mod.path + "?" + name },
+    namespace: if mod == none { none } else { mod.path },
+    name: name,
+    kind: kind,
+    arity: args,
+    notation: notation,
+    speech: speech,
+    intent: intent,
+    tight: tight,
+    bracket: bracket,
+    class: class,
+  )
+  if args == 0 { _make(decl) } else { (..call) => _make(decl, ..call) }
+}
+
+/// Declare a constant symbol. Returns a function taking `args` arguments,
+/// or content when `args` is 0.
+///
+/// - ns (dictionary, none): namespace from `namespace(…)`, or none.
+/// - name (str): name within the namespace.
+/// - args (int): arity.
+/// - notation (function, content): `(a, b, …) => content`; mark the symbol's
+///   own glyphs with `comp`. For `args: 0`, content, all of which is the component.
+/// - speech (function, str, none): `(a, b, …) => str` over the arguments'
+///   speech, used for alt text. Defaults to the name.
+/// - intent (auto, str, function, none): MathML intent concept name, such as
+///   "composed-with" or "inverse:postfix"; or `($a, $b, …) => str` for full
+///   control. `auto` derives a name from the identity; `none` emits no intent.
+/// - tight (bool): the notation binds tighter than any infix operator (a
+///   script, a call or a delimited form), so it never gets brackets as an argument.
+/// - bracket (auto, bool, array): whether compound arguments get brackets;
+///   an array gives one boolean per position, `false` for delimited positions.
+/// - class (str, none): maths class of the whole occurrence, for symbols whose
+///   notation is a lone operator.
+#let symdef(ns, name, args: 0, notation: none, speech: none, intent: auto,
+  tight: false, bracket: auto, class: none) = {
+  _declare("constant", ns, name, args, notation, speech, intent, tight, bracket, class)
+}
+
+/// Declare a variable. Same parameters as `symdef`; the namespace is optional and
+/// the intent defaults to none, so assistive technology reads the glyph.
+#let vardef(name, ns: none, args: 0, notation: none, speech: none, intent: none,
+  tight: false, bracket: auto, class: none) = {
+  _declare("variable", ns, name, args, notation, speech, intent, tight, bracket, class)
+}
+
+/// The declaration of a symbol: its identity, namespace, name, kind and
+/// arity. For a symbol with arguments it also holds the other `symdef`
+/// parameters; a symbol without arguments is content and carries only these five.
+#let declaration(sym) = {
+  if type(sym) == function { return sym(denote-meta: true) }
+  let info = occ-info(sym)
+  assert(info != none, message: "denote: not a symbol: " + repr(sym))
+  (id: info.symbol, namespace: info.namespace, name: info.name, kind: info.kind, arity: info.arity)
+}
+
+/// The identity of a symbol, such as "algebra/group?op".
+#let identity(sym) = if type(sym) == str { sym } else { declaration(sym).id }
+
+/// The label carried by every component of a symbol, for your own show rules:
+/// `#show comp-label(gop): set text(fill: red)`.
+#let comp-label(sym) = label("denote:" + identity(sym))

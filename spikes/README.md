@@ -68,7 +68,9 @@ See `../findings.md` for the results.
 ## `v02/`: v0.2
 
 - `context-alt.typ`: equations inside `context` blocks get alt text that passes PDF/UA-1. Each block is wrapped; `query` finds the equations between the wrapper and an end marker, and a show-set rule keyed on each equation body sets the alt text. The document converges.
-- `context-alt-unstable.typ`: two variants that do not converge. Rules only for equations whose queried alt is none disappear on the next pass, because the queried equation then has alt text (`--input mode=filter`). Show-set rules keyed on a location do not converge either (`--input mode=loc`).
+- `context-alt-unstable.typ`: a variant that does not converge. Rules only for equations whose queried alt is none disappear on the next pass, because the queried equation then has alt text.
+- `context-alt-loc.typ`: show-set rules keyed on an equation's location fail with "this selector cannot be used with show".
+- `context-alt-bench.typ`: compile time of the alt-text rewrite on N equations in one `context` block or table; run with `--input case=none|label-rules|context|same-alt|table --input n=1000`. Results are in `findings.md`.
 
 ## `tinymist/`: editor support
 

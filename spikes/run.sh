@@ -28,9 +28,10 @@ else echo "skipped: set MATHCAT and MATHCAT_RULES (see tests/README.md)"; fi
 echo "== phase2: dictionary call (expected: error, then ok)"
 typst compile phase2/dict-call.typ "$out/d.pdf" 2>&1 | head -1
 typst compile phase2/dict-call-parens.typ "$out/e.pdf" && echo "dict-call-parens: ok"
-echo "== v02: alt text inside context (expected: PDF/UA-1 ok, then two non-converging variants with null alt)"
+echo "== v02: alt text inside context (expected: PDF/UA-1 ok, a non-converging variant with null alt, then an error for location selectors)"
 typst compile --root .. --pdf-standard ua-1 v02/context-alt.typ "$out/ca.pdf" && echo "context-alt: PDF/UA-1 ok"
-for m in filter loc; do typst eval 'query(math.equation).map(it => it.alt)' --input mode=$m --root .. --in v02/context-alt-unstable.typ 2>&1 | head -1; done
+typst eval 'query(math.equation).map(it => it.alt)' --root .. --in v02/context-alt-unstable.typ 2>&1 | head -1
+typst eval 'query(math.equation).map(it => it.alt)' --root .. --in v02/context-alt-loc.typ 2>&1 | head -1
 echo "== phase2: html feature detection (expected: false, true, then an error that html export needs the html feature)"
 typst eval '"html" in dictionary(std)'
 typst eval --features html '"html" in dictionary(std)'

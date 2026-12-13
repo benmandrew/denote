@@ -3,7 +3,7 @@
 ## Status (2026-12-13)
 
 - **Phase 1: done.** Results are in `findings.md`. No stop condition holds, so Phase 2 went ahead.
-- **Phase 2, v0.1 scope: done.** The package (`lib.typ`, `src/`), tests (`tests/`, 18 groups passing), the worked example (`examples/group-theory.typ`, which passes PDF/UA-1) and the README are committed. `typst.toml` follows Universe conventions; nothing is published.
+- **Phase 2, v0.1 scope: done.** The package (`lib.typ`, `src/`), tests (`tests/`, 18 groups passing), the worked example (`examples/group-theory.typ`, which passes PDF/UA-1) the README and the reference manual (`docs/manual.md`) are committed. `typst.toml` follows Universe conventions; nothing is published.
 - **Calibration: done** in Chrome 158 and Firefox 153; both agree with the spacing checker (`tests/README.md`).
 - **Waiting on Ben:** the upstream recommendations at the end of `findings.md`. Codeberg has not been searched (HTTP 429). Before publishing, check again that the name `denote` is free on Typst Universe.
 - **Next (v0.2):** full precedence handling, and alt text for equations inside `context` blocks.

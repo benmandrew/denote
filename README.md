@@ -60,6 +60,8 @@ An argument that is itself a compound occurrence gets parentheses, so `ginv(gop(
 
 This is *minimal bracketing*. It has no precedence levels, so `nle(nadd(a, b), c)` renders as $(a + b) ≤ c$. Full precedence handling is planned for version 0.2.
 
+Only the arguments of `denote` symbols are bracketed. Hand-written notation around an occurrence is left as it is, so `$-nadd(a, b)$` renders as $-a + b$; write `$-(nadd(a, b))$` for the negation of a sum.
+
 ## Styling
 
 | Function | Purpose |

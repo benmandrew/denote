@@ -216,3 +216,13 @@ These are suggestions only; nothing was filed.
 - New issue: emit `alttext` (or similar) on `<math>` from `math.equation(alt:)` in HTML export.
 - Tytanic #200 and #267: HTML tests and `--features`.
 - Tinymist: hover and definition for namespaced calls in maths (`group.op(…)`).
+
+## Open questions for Ben
+
+1. *Licence and author.* `typst.toml` and `LICENSE` say MIT and "benmandrew". Confirm both before publishing, and check again that the name `denote` is free on Typst Universe.
+2. *Minimal bracketing.* Any compound argument is bracketed, so `nle(nadd(a, b), c)` renders as `(a + b) ≤ c`. Hand-written notation around an occurrence is never bracketed, so `-nadd(a, b)` renders as `-a + b`. Is this acceptable until precedence handling in v0.2?
+3. *Variables and intent.* `vardef` sets no `intent` by default, so a variable is a plain `<mrow data-denote-symbol>` in HTML. Should variables carry an intent, for example their name?
+4. *Lone-symbol components in HTML.* A component that is a single operator with no `class` is not wrapped, because a wrapper removes its spacing (`spikes/html/component-spacing.typ`). Hover highlighting then marks the whole occurrence instead of the operator. Should `comp` require a class for operators instead?
+5. *Speech for notations that delimit their own arguments.* A fraction or function application groups its arguments visually without brackets, so `denote` adds none, and the speech author must make the reading unambiguous (`ndiv` in `tests/symbols.typ` says "the fraction … end fraction"). Is this the right split of work?
+6. *Codeberg* was not searched (HTTP 429), and the claims marked *unverified* above remain open.
+

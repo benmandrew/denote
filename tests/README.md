@@ -20,7 +20,7 @@ Tytanic is not used: it cannot run HTML tests or pass `--features` ([tytanic#200
 
 ## Why PDF content and not PNG hashes
 
-Typst's PNG renderer can shift anti-aliasing by one level when a maths row holds an extra zero-size item, such as `metadata`. The PDF page content stays byte-identical. `spikes/` showed this with `$ #metadata(none) a compose b^(-1) $`, repeated 9 times at 300 ppi: 263 pixels differ by 1/255 from the hand-written equation, and the PDF content stream is unchanged. The layout tests therefore compare PDF content and allow that one level in PNG.
+Typst's PNG renderer can shift anti-aliasing by one level when a maths row holds an extra zero-size item, such as `metadata`. The PDF page content stays byte-identical. `spikes/layout/png-drift.typ` shows this with `$ #metadata(none) a compose b^(-1) $`, repeated 9 times at 300 ppi: 263 pixels differ by 1/255 from the hand-written equation, and the PDF content stream is unchanged. The layout tests therefore compare PDF content and allow that one level in PNG.
 
 ## Spacing checker
 
@@ -28,7 +28,7 @@ Typst's PNG renderer can shift anti-aliasing by one level when a maths row holds
 
 ## Calibration
 
-`tools/calibrate.py ref.html denote.html out.html` writes a page that measures every glyph of each pair with `getBoundingClientRect`. Repeat it whenever the Typst version changes:
+`tools/calibrate.py ref.html denote.html out.html` writes a page that measures the text of every token in each pair with a DOM Range. Element boxes do not work here, because Firefox includes an operator's `lspace` and `rspace` in the `<mo>` box. Repeat it whenever the Typst version changes:
 
 ```sh
 for v in ref denote; do
@@ -38,7 +38,7 @@ python3 -I tests/tools/calibrate.py /tmp/n-ref.html /tmp/n-denote.html /tmp/cali
   --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 ```
 
-`--chrome` runs headless Chrome with a throwaway profile and prints the verdict. Open the page in Firefox by hand; the verdict is at the top. A disagreement with the checker means the checker is missing a rule.
+`--chrome` runs headless Chrome with a throwaway profile and prints the verdict. Open the page in Firefox by hand; the verdict is at the top, and the background is green when every pair matches and red otherwise. For a check without a window, take a headless screenshot with an empty profile directory: `firefox --headless --no-remote --profile <dir> --screenshot shot.png file:///tmp/calibrate.html`. A disagreement with the checker means the checker is missing a rule.
 
 Results on 2026-12-13, Typst 0.15.1:
 

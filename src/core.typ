@@ -76,6 +76,15 @@
   )
 }
 
+// The notation of an occurrence for paged export.
+#let _show-pdf(decl, prep, shown) = {
+  let n = unwrap((decl.notation)(..shown))
+  if decl.arity == 0 { n = comp(n) }
+  show <denote-comp>: prep.resolve-pdf
+  show <denote-comp-class>: prep.resolve-class
+  n
+}
+
 // The occurrence of a symbol with the given arguments.
 #let _make(decl, prep, ..call) = {
   let named = call.named()
@@ -119,26 +128,21 @@
     args: structure,
     speech: speech,
   )
-  let pdf = {
-    let n = unwrap((decl.notation)(..shown))
-    if decl.arity == 0 { n = comp(n) }
-    show <denote-comp>: prep.resolve-pdf
-    show <denote-comp-class>: prep.resolve-class
-    n
-  }
-  let hv = if _has-html {
-    let wrapped = ()
-    for (x, attrs) in shown.zip(prep.arg-attrs) {
-      // `html.elem` takes only content; an argument may be a number or a symbol.
-      wrapped.push(html.elem("mrow", attrs: attrs, if type(x) == content { x } else { [#x] }))
+  let body = if not _has-html { _show-pdf(decl, prep, shown) } else {
+    let hv = {
+      let wrapped = ()
+      for (x, attrs) in shown.zip(prep.arg-attrs) {
+        // `html.elem` takes only content; an argument may be a number or a symbol.
+        wrapped.push(html.elem("mrow", attrs: attrs, if type(x) == content { x } else { [#x] }))
+      }
+      let n = unwrap((decl.notation)(..wrapped))
+      if decl.arity == 0 { n = comp(n) }
+      show <denote-comp>: prep.resolve-html
+      show <denote-comp-class>: prep.resolve-html-class
+      html.elem("mrow", attrs: prep.attrs, n)
     }
-    let n = unwrap((decl.notation)(..wrapped))
-    if decl.arity == 0 { n = comp(n) }
-    show <denote-comp>: prep.resolve-html
-    show <denote-comp-class>: prep.resolve-html-class
-    html.elem("mrow", attrs: prep.attrs, n)
+    context { if target() == "html" { hv } else { _show-pdf(decl, prep, shown) } }
   }
-  let body = if _has-html { context { if target() == "html" { hv } else { pdf } } } else { pdf }
   if decl.class != none { body = math.class(decl.class, body) }
   [#metadata(info)<denote-occ>#body]
 }

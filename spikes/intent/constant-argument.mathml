@@ -1,0 +1,9 @@
+<math><mrow intent="f($a)"><mrow arg="a" intent="g"><mi>x</mi></mrow></mrow></math>
+<math><mrow intent="f($a)"><mrow arg="a"><mrow intent="g"><mi>x</mi></mrow></mrow></mrow></math>
+<math><mrow intent="f($a)"><mrow arg="a" intent="g"><mn>1</mn></mrow></mrow></math>
+<math><mrow intent="f($a,$b)"><mrow arg="a"><mi>x</mi></mrow><mo>+</mo><mrow arg="b" intent="g"><mi>y</mi></mrow></mrow></math>
+<math><mrow intent="f($b,$a)"><mrow arg="a" intent="g"><mi>x</mi></mrow><mo>+</mo><mrow arg="b"><mi>y</mi></mrow></mrow></math>
+<math><mrow intent="f($a)"><mi arg="a" intent="g">x</mi></mrow></math>
+<math><mrow intent="f($a)"><mrow arg="a"><mi intent="g">x</mi></mrow></mrow></math>
+<math><mrow intent="f($a,$b)"><mrow arg="a" intent="g"><mi>x</mi></mrow><mo>+</mo><mrow arg="b"><mi>y</mi></mrow></mrow></math>
+<math><mrow intent="f($a)"><mrow arg="a" intent="g($b)"><mi arg="b">x</mi></mrow></mrow></math>

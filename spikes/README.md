@@ -48,6 +48,17 @@ Compile with `typst compile --features html --format html`.
 
 An intent reference reads only the subtree that carries `arg`, so brackets outside it are not spoken. `denote` puts the brackets of a bracketed argument inside the `arg` wrapper.
 
+`constant-argument.typ` and `constant-argument.mathml` show a MathCAT failure. When the last argument of an intent is an `mrow` with an intent of its own and no arguments, such as a constant, MathCAT 0.7.8 (rules v0.7.7) and `main` at a9a81c0 fail with "as_element: internal error" at `src/canonicalize.rs:5525`; `mathml2text` exits with status 101 and prints nothing. It happens only for intents read by MathCAT's generic rule: `negative` and `pair` fail, `composed-with` and `plus` do not. `speak.py` on `constant-argument.typ` gives:
+
+- 0 `neg(gid)`: fails
+- 1 `neg(a)`: "negative of a"
+- 2 `pair(gid, a)`: "pair of identity comma, a"
+- 3 `pair(a, gid)`: fails
+- 4 `gop(a, gid)`: "a composed with identity"
+- 5 `ginv(gid)`: "identity inverse"
+
+`constant-argument.mathml` holds the same failure without Typst: equations 0 to 4 fail, 5 to 8 are read. `mathcat-issue.md` is a draft bug report for MathCAT; it is not filed.
+
 ## `phase1/`: Phase 1 investigation
 
 See `../findings.md` for the results.

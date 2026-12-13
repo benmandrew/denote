@@ -25,6 +25,12 @@ if [ -n "${MATHCAT:-}" ] && [ -n "${MATHCAT_RULES:-}" ]; then
   typst compile --features html --format html intent/bracket-placement.typ "$out/bp.html" 2>/dev/null
   python3 -I intent/speak.py "$out/bp.html"
 else echo "skipped: set MATHCAT and MATHCAT_RULES (see tests/README.md)"; fi
+echo "== intent: constant as last argument (expected: 0 and 3 fail; then 0-4 fail, 5-8 are read)"
+if [ -n "${MATHCAT:-}" ] && [ -n "${MATHCAT_RULES:-}" ]; then
+  typst compile --root .. --features html --format html intent/constant-argument.typ "$out/ca.html" 2>/dev/null
+  python3 -I intent/speak.py "$out/ca.html"
+  python3 -I intent/speak.py intent/constant-argument.mathml
+else echo "skipped: set MATHCAT and MATHCAT_RULES (see tests/README.md)"; fi
 echo "== phase2: dictionary call (expected: error, then ok)"
 typst compile phase2/dict-call.typ "$out/d.pdf" 2>&1 | head -1
 typst compile phase2/dict-call-parens.typ "$out/e.pdf" && echo "dict-call-parens: ok"

@@ -249,6 +249,7 @@ These are suggestions only; nothing was filed.
 - New issue: emit `alttext` (or similar) on `<math>` from `math.equation(alt:)` in HTML export.
 - Tytanic #200 and #267: HTML tests and `--features`.
 - Tinymist: hover and definition for namespaced calls in maths (`group.op(…)`).
+- New MathCAT issue: MathCAT 0.7.8 and `main` (a9a81c0) fail with "as_element: internal error" when the last argument of an intent read by the generic rule is a constant, so `pair(a, gid)` gets no speech. Reproducer and draft text: `spikes/intent/constant-argument.*` and `spikes/intent/mathcat-issue.md`. Searched on 2026-12-13: no open or closed issue reports it.
 
 ## Open questions and decisions
 

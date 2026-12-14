@@ -26,14 +26,14 @@ The Universe table in `PLAN.md` still stands. GitHub found the projects below; n
 
 | Project | Licence | Last push | What it does | Overlap |
 |---|---|---|---|---|
-| [Wybxc/mathyml](https://github.com/Wybxc/mathyml) | MIT (*unverified*) | *unverified* | GitHub mirror of mathyml: Typst maths to MathML via `html.elem("math")`. Vendored in [typsite](https://github.com/Glomzzz/typsite). | None; prior art for hand-built MathML |
+| [Wybxc/mathyml](https://github.com/Wybxc/mathyml) | MIT | 2026-03-31 | GitHub mirror of mathyml: Typst maths to MathML via `html.elem("math")`. Vendored in [typsite](https://github.com/Glomzzz/typsite). | None; prior art for hand-built MathML |
 | [xushengfeng/xmmath](https://github.com/xushengfeng/xmmath) | Apache-2.0 | 2026-10-06 | Typst maths syntax to MathML | None |
 | [wcshds/typst-math-to-mathml-converter](https://github.com/wcshds/typst-math-to-mathml-converter) | MIT | 2025-01-03 | Converter | None |
 | [munechika-koyo/sphinx-typst-math](https://github.com/munechika-koyo/sphinx-typst-math) | MIT | 2026-12-01 | Typst maths as MathML in Sphinx | None |
 | Typlet, kern, signum, mmtypst, typstdoc | MIT or none | 2026 | Renderers and converters | None |
-| [mcanouil/quarto-typst-extras](https://github.com/mcanouil/quarto-typst-extras) | MIT | 2026-12-13 | Adds maths alt text to Quarto's Typst output; whether it generates the text is *unverified* | Alt text only, Quarto-specific |
+| [mcanouil/quarto-typst-extras](https://github.com/mcanouil/quarto-typst-extras) | MIT | 2026-12-13 | Adds maths alt text to Quarto's Typst output; with `math-alt-fallback: tex` a formula without alt text gets its TeX source (README, checked 2026-12-14) | Alt text only, Quarto-specific |
 
-Limits of the search: GitHub rate-limited the code search part-way. Codeberg returned HTTP 429 to both the web search and its API (`/api/v1/repos/search`), so Codeberg is *unsearched*. Searches for "typst stex" and "typst OMDoc" returned nothing.
+Limits of the search: GitHub rate-limited the code search part-way. Codeberg returned HTTP 429 to both the web search and its API (`/api/v1/repos/search`) during Phase 1. On 2026-12-14 the API still returned 429 (its `ratelimit` header showed 1,994 of 2,000 requests left), but the web search (`codeberg.org/explore/repos`) answered. It found mathyml for "mathyml", as a control. "typst mathml", "typst intent", "typst semantic", "typst accessibility", "typst alt text", "stex typst", "math intent" and "semantic math" found nothing relevant. The 492 repositories that match "typst" include four maths projects: tomath (notation macros), mathbox (coloured boxes), typst-math-api (renders maths to PDF) and math-notes (notes). None gives notation an identity or writes intent or alt text. Searches for "typst stex" and "typst OMDoc" returned nothing.
 
 **synapse and nomos inside maths** (`spikes/phase1/synapse-in-math.typ`, `nomos-in-math.typ`):
 
@@ -42,7 +42,7 @@ Limits of the search: GitHub rate-limited the code search part-way. Codeberg ret
 
 ## 2. Element and metadata model
 
-**User-defined elements** are not in 0.15.1 and have no merged PR on `main`. The tracking issue is [typst/typst#147](https://github.com/typst/typst/issues/147) (open). A maintainer (`isuffix`) wrote there that it needs rewrites of large parts of the compiler, and gave "two or three versions" as a guess. [#6547](https://github.com/typst/typst/pull/6547) rewrote the foundations of native elements only. A symbol therefore cannot be a real element in v0.1. Whether an open PR implements #147 is *unverified*, because the PR search hit the rate limit.
+**User-defined elements** are not in 0.15.1 and have no merged PR on `main`. The tracking issue is [typst/typst#147](https://github.com/typst/typst/issues/147) (open). A maintainer (`isuffix`) wrote there that it needs rewrites of large parts of the compiler, and gave "two or three versions" as a guess. [#6547](https://github.com/typst/typst/pull/6547) rewrote the foundations of native elements only. A symbol therefore cannot be a real element in v0.1. On 2026-12-14 no open PR implemented #147: the only open PR that references it is [#8769](https://github.com/typst/typst/pull/8769), which adds `raw.highlight`.
 
 **Highlighting mechanism: labels.** Both candidates give output identical to each other and leave the layout unchanged with highlighting off. Labels cost nothing measurable; `state` read in `context` costs 0.035 s more per 2,000 occurrences.
 
@@ -58,7 +58,7 @@ A label must not go on a nested `$…$`. Inside maths a nested equation is flatt
 
 **Attaching identity to components.** A notation function calls `comp(…)` without knowing its symbol. Each occurrence therefore wraps its notation in a show rule that rewrites the generic `<denote-comp>` marker into a per-symbol label (`spikes/phase1/scoped-comp.typ`). The innermost rule wins, so both `gop(a, ginv(b))` and `ginv(gop(a, b))` resolve every component to the right symbol. Layout is unchanged, and the cost is 0.111 s against the 0.104 s baseline on the same 1,000 equations. Relabelling an already-labelled element prints "content labelled multiple times", so `comp` labels a two-child sequence (marker metadata and body) that the rule unpacks.
 
-**Default maths class.** No scripting function exposes it. The lookup is `default_math_class` at `crates/typst-utils/src/lib.rs:385`, used only internally (`attach.rs:161`, `matrix.rs:299`, the lexer at `typst-syntax/src/lexer.rs:734`). The only class setter is `math.class` (`ClassElem`, `math/mod.rs:72`). The notation author must give the class where `denote` needs it. The search was by grep, so another path is *unverified*.
+**Default maths class.** No scripting function exposes it. The lookup is `default_math_class` at `crates/typst-utils/src/lib.rs:385`, used only internally (`attach.rs:161`, `matrix.rs:299`, the lexer at `typst-syntax/src/lexer.rs:734`). The only class setter is `math.class` (`ClassElem`, `math/mod.rs:72`). The notation author must give the class where `denote` needs it. In the 0.15.1 source, `symbol` has no scripting method besides its constructor, no `str` method returns a class, and the only element with a `MathClass` field is `math.class`, so no other path exists.
 
 ## 3. HTML and MathML export
 
@@ -162,8 +162,8 @@ FLAMS reads `data-ftml-*` attributes ([ftml `parser/src/keys.rs`](https://github
 
 ## 7. Consumers of `intent`
 
-- **MathCAT** supports intent in the release used by NVDA and JAWS ([arXiv:2407.06720](https://arxiv.org/html/2407.06720)). The NVDA add-on is [MathCAT](https://addons.nvda-project.org/addons/MathCAT.en.html). The JAWS version is *unverified*.
-- **MathJax 4.1.3 / Speech Rule Engine 5.0.0-rc.5, browsers, VoiceOver:** no evidence of intent support found (*unverified*).
+- **MathCAT** supports intent in the release used by NVDA and JAWS ([arXiv:2407.06720](https://arxiv.org/html/2407.06720)). The NVDA add-on is [MathCAT](https://addons.nvda-project.org/addons/MathCAT.en.html). The MathCAT README says JAWS uses MathCAT, but gives no version, and no Freedom Scientific release note checked on 2026-12-14 names one, so the JAWS version is *unverified*.
+- **MathJax / Speech Rule Engine:** no `intent` support. On 2026-12-14 the sources of [MathJax-src](https://github.com/mathjax/MathJax-src) 4.1.2 and [speech-rule-engine](https://github.com/Speech-Rule-Engine/speech-rule-engine) 5.0.0-rc.5 do not read an `intent` attribute anywhere; SRE builds its own semantic tree from the MathML. **Browsers and VoiceOver:** no evidence of intent support found (*unverified*).
 
 `denote` tests against MathCAT's `mathml2text` CLI, which runs headless:
 
@@ -235,7 +235,7 @@ The benchmark is `spikes/v02/context-alt-bench.typ`, run as `hyperfine -N -w 1 -
 
 Distinct alt texts in one block still cost the square of their number, because one rule per alt text is the minimum without location selectors. With 1,000 rules on labels that match nothing (`label-rules`), the block takes 383 ms against 147 ms without them. About a fifth of the extra cost in the `context` case is therefore the length of the style chain, and the rest is comparing bodies. Blocks are independent, so ten blocks of 100 equations cost a tenth of one block of 1,000.
 
-**Precedence.** A symbol may declare `prec`, a number where higher binds tighter, and `assoc`, `"left"` or `"right"`. A compound argument gets no brackets when both symbols have a precedence and the argument's is higher, or equal on the side `assoc` names. In every other case it gets brackets as in v0.1, including whenever either symbol has no precedence, so v0.1 declarations render as before. `tight` stays, as a precedence above every number. The rule only reads the `prec` stored in the argument's occurrence metadata, so it adds no lookup. Layout pairs in `tests/cases/notation.typ` cover left associativity, mixed levels, prefix negation and a symbol without a precedence inside one with a precedence. sTeX also gives notations precedences; its rules were not compared with these (*unverified*).
+**Precedence.** A symbol may declare `prec`, a number where higher binds tighter, and `assoc`, `"left"` or `"right"`. A compound argument gets no brackets when both symbols have a precedence and the argument's is higher, or equal on the side `assoc` names. In every other case it gets brackets as in v0.1, including whenever either symbol has no precedence, so v0.1 declarations render as before. `tight` stays, as a precedence above every number. The rule only reads the `prec` stored in the argument's occurrence metadata, so it adds no lookup. Layout pairs in `tests/cases/notation.typ` cover left associativity, mixed levels, prefix negation and a symbol without a precedence inside one with a precedence. sTeX's rule runs the other way. A notation declares `prec=OP;A1xA2…`, an operator precedence and one limit per argument (`doc/stex-devel.tex`, "notation"). A nested notation gets brackets when its operator precedence is greater than the limit of the slot it fills (`\_stex_maybe_brackets:nn` in `tex/stex.sty`, line 5359, commit 42a7db3 of 2026-12-10), so a lower number binds tighter, and equal numbers need no brackets. A constant has operator precedence −∞ and never gets brackets; a function without `prec` has 0 everywhere. sTeX's `assoc=` key describes sequence arguments, not a bracketing side, and it has no `tight`. `denote` puts one number on each symbol where sTeX puts one on each argument slot, and it uses the opposite direction, so a document ported from sTeX would have to invert its numbers.
 
 **Found by the property-based tests** (`tests/fuzz.py`, Typst 0.15.1):
 
@@ -255,7 +255,7 @@ Distinct alt texts in one block still cost the square of their number, because o
 
 ## Upstream recommendations for Ben
 
-These are suggestions only; nothing was filed.
+These are suggestions. Ben filed the three marked as filed on 2026-12-13; nothing else was filed.
 
 - typst/typst#147 (user-defined elements): would let a symbol be a real element that show rules select by type.
 - typst/typst#8262 (intent API): would carry `intent` into PDF/UA-2 tagging. `denote`'s identity and argument structure match what it asks for.
@@ -266,9 +266,10 @@ These are suggestions only; nothing was filed.
 - Tytanic #200 and #267: HTML tests and `--features`.
 - Tinymist: hover and definition for namespaced calls in maths (`group.op(…)`).
 - New Typst issue: keep a glyph's italic correction when it is the base of a subscript but carries a label or sits next to `metadata` (`spikes/fuzz/script-base.typ`). Without this, no introspectable marker on a script base is layout-neutral.
-- New Typst issue: in HTML export, a prefix operator before text inside brackets, such as `(-"t")`, gets no `form`, so browsers that follow MathML Core give it infix spacing. Reproducer and draft text: `spikes/html/prefix-form-text.typ` and `spikes/html/typst-issue-prefix-form.md`. Searched on 2026-12-13: no duplicate.
-- New MathCAT issue: MathCAT 0.7.8 and `main` (a9a81c0) fail with "as_element: internal error" when the last argument of an intent read by the generic rule is a constant, so `pair(a, gid)` gets no speech. Reproducer and draft text: `spikes/intent/constant-argument.*` and `spikes/intent/mathcat-issue.md`. Searched on 2026-12-13: no open or closed issue reports it. Filed by Ben as daisy/MathCAT#1255.
-- New MathCAT issue: an intent argument whose only child also has `arg` is not found, because canonicalisation keeps only the inner `arg`. Reproducer and draft text: `spikes/intent/nested-arg.*` and `spikes/intent/mathcat-issue-nested-arg.md`. Searched on 2026-12-13: no open or closed issue reports it.
+- New Typst issue: in HTML export, a prefix operator before text inside brackets, such as `(-"t")`, gets no `form`, so browsers that follow MathML Core give it infix spacing. Reproducer and draft text: `spikes/html/prefix-form-text.typ` and `spikes/html/typst-issue-prefix-form.md`. Searched on 2026-12-13: no duplicate. Filed by Ben as [typst/typst#9167](https://github.com/typst/typst/issues/9167).
+- New MathCAT issue: MathCAT 0.7.8 and `main` (a9a81c0) fail with "as_element: internal error" when the last argument of an intent read by the generic rule is a constant, so `pair(a, gid)` gets no speech. Reproducer and draft text: `spikes/intent/constant-argument.*` and `spikes/intent/mathcat-issue.md`. Searched on 2026-12-13: no open or closed issue reports it. Filed by Ben as [daisy/MathCAT#1255](https://github.com/daisy/MathCAT/issues/1255).
+- New MathCAT issue: an intent argument whose only child also has `arg` is not found, because canonicalisation keeps only the inner `arg`. Reproducer and draft text: `spikes/intent/nested-arg.*` and `spikes/intent/mathcat-issue-nested-arg.md`. Searched on 2026-12-13: no open or closed issue reports it. Filed by Ben as [daisy/MathCAT#1257](https://github.com/daisy/MathCAT/issues/1257).
+- New Typst issue: in HTML export, an option to lay out the body of an `html.elem` in maths as part of its parent's row, for spacing and form inference. Each wrapper `denote` adds is laid out as a row of its own, which hides its neighbours from Typst's spacing: after a minus (`spikes/fuzz/large-argument.typ`), before a bracket (`spikes/fuzz/large-before-fence.typ`), next to text (`spikes/fuzz/text-in-script.typ`) and under `overline` (`spikes/fuzz/cramped-wrapper.typ`). The same option would let scripts on a wrapped argument merge (`spikes/fuzz/nested-scripts.typ`). Not searched for duplicates.
 
 ## Open questions and decisions
 
@@ -279,4 +280,4 @@ Ben answered questions 1 and 2 on 2026-12-13, and left 3–5 to the implementer,
 3. *Variables and intent.* `vardef` sets no `intent` by default, so a variable is a plain `<mrow data-denote-symbol>` in HTML. **Kept:** a screen reader already speaks a variable's name from its token, and an intent would add nothing to that. An author who wants one can pass `intent:`.
 4. *Lone-symbol components in HTML.* A component that is a single operator with no `class` is not wrapped, because a wrapper removes its spacing (`spikes/html/component-spacing.typ`). Hover highlighting then marks the whole occurrence instead of the operator. **Kept:** requiring a class would make every operator notation longer to write, and the occurrence is still highlighted by identity.
 5. *Speech for notations that delimit their own arguments.* A fraction or function application groups its arguments visually without brackets, so `denote` adds none, and the speech author must make the reading unambiguous (`ndiv` in `tests/symbols.typ` says "the fraction … end fraction"). **Kept:** only the notation's author knows how a notation groups its arguments.
-6. *Codeberg* was not searched (HTTP 429), and the claims marked *unverified* above remain open.
+6. *Codeberg* was searched on 2026-12-14 through its web search and has no similar project (section 1). The claims marked *unverified* above remain open.

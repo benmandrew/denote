@@ -122,6 +122,8 @@ The `intent` output follows the [MathML 4 intent](https://www.w3.org/TR/mathml4/
 - [typst/typst#147](https://github.com/typst/typst/issues/147): user-defined elements, so a symbol could be an element that show rules select by type.
 - [typst/typst#8262](https://github.com/typst/typst/issues/8262): an API for MathML intent, which would also reach PDF/UA-2 tagging.
 - [typst/typst#7165](https://github.com/typst/typst/issues/7165): replacing show rules, which would make the `alt-text` rewrite unnecessary.
+- [typst/typst#9167](https://github.com/typst/typst/issues/9167): a prefix operator before text in brackets, such as `(-"t")`, gets infix spacing in browsers. It affects hand-written maths too.
+- [daisy/MathCAT#1255](https://github.com/daisy/MathCAT/issues/1255) and [#1257](https://github.com/daisy/MathCAT/issues/1257): MathCAT gives no speech when the last argument of an intent is a constant, such as `pair(a, gid)`, or when an argument's only child also has `arg`, such as `overline(#a)` in a notation.
 
 ## Testing
 

@@ -194,6 +194,57 @@
   not ((decl.assoc == "left" and i == 0) or (decl.assoc == "right" and i == decl.arity - 1))
 }
 
+// Two terms as text for an error: `outer(…, inner(…), …)`, with `inner` at
+// position `i`, and the term with `outer` at position `j` of `inner`.
+#let _terms(decl, i, inner, j) = {
+  let letters = "abcdefghijklmnopqrstuvwxyz"
+  let ys = range(inner.arity).map(k => letters.at(k))
+  let xs = range(decl.arity).map(k => letters.at(inner.arity + k - int(k > i)))
+  let call(name, args) = name + "(" + args.join(", ") + ")"
+  xs.at(i) = call(inner.name, ys)
+  let first = call(decl.name, xs)
+  xs.at(i) = ys.at(j)
+  ys.at(j) = call(decl.name, xs)
+  (first, call(inner.name, ys))
+}
+
+// Whether an argument that gets no brackets makes the precedence table
+// print two terms alike, or none; else the kind of table. Three kinds do
+// (`spikes/fuzz/incoherent-prec.typ`), each with an argument that is
+// compound, not tight, and at the level of `decl` or above, as an
+// unbracketed argument of a symbol with `prec` is:
+// - "tight": `decl` is tight, so the term turned round, with `decl` inside
+//   the argument, also needs no brackets.
+// - "unary": one level holds a symbol with one argument and one with more,
+//   and the argument has `assoc`, which in a one-argument symbol names its
+//   only position.
+// - "assoc": one level holds two symbols with more than one argument and
+//   different `assoc`, both given.
+#let _prec-clash(decl, i, inner) = {
+  if inner.arity == 0 or inner.tight or not decl.check-prec or not inner.check-prec { return none }
+  if decl.tight { return "tight" }
+  if inner.prec != decl.prec or inner.assoc == none { return none }
+  if (decl.arity == 1) != (inner.arity == 1) { return "unary" }
+  if decl.arity > 1 and inner.assoc != decl.assoc { return "assoc" }
+  none
+}
+
+// The error message for a clash of `kind` at position `i` of `decl`.
+#let _clash-message(decl, i, inner, kind) = {
+  let describe(id, p, a) = id + " (prec " + repr(p) + if a != none { ", assoc " + repr(a) } + ")"
+  let why = if kind == "tight" { decl.id + " is tight and its argument does not bind more loosely" }
+    else if kind == "unary" { "one level holds a symbol with one argument and one with more, and both have `assoc`" }
+    else { "one level holds two symbols with different `assoc`" }
+  // The position of `inner` that holds `decl` in a term that prints alike.
+  let j = if kind == "tight" { if i == 0 { inner.arity - 1 } else { 0 } }
+    else if inner.assoc == "left" { 0 } else { inner.arity - 1 }
+  let (t1, t2) = _terms(decl, i, inner, j)
+  ("denote: the precedences of " + describe(decl.id, decl.prec, decl.assoc) + " and "
+    + describe(inner.symbol, inner.prec, inner.assoc) + " print two terms alike (" + kind + "): " + why
+    + ", so " + t1 + " can print like " + t2 + ". Change `prec`, `assoc` or `tight`, "
+    + "or pass `check-prec: false` to either symbol.")
+}
+
 // The script slots that argument `x` fills at its top level: an
 // occurrence records them in its metadata, and a hand-written `attach` has
 // them as fields.
@@ -238,6 +289,10 @@
     let br = prep.bracket.at(i) and inner != none and (
       _needs-brackets(decl, i, inner) or (base and _script-clash(decl.script-keys, below)))
     if base and not br { scripts = _script-keys.filter(k => k in scripts or k in below) }
+    if prep.bracket.at(i) and inner != none and not br {
+      let kind = _prec-clash(decl, i, inner)
+      if kind != none { assert(false, message: _clash-message(decl, i, inner, kind)) }
+    }
     let s = if inner == none { speak(x) } else { inner.speech }
     speeches.push(if br { "(" + s + ")" } else { s })
     structure.push(if inner == none { (text: s) } else { (symbol: inner.symbol, args: inner.args) })
@@ -258,6 +313,8 @@
     arity: decl.arity,
     tight: decl.tight,
     prec: decl.prec,
+    assoc: decl.assoc,
+    check-prec: decl.check-prec,
     scripts: scripts,
     args: structure,
     speech: speech,
@@ -293,7 +350,7 @@
   [#m#body]
 }
 
-#let _declare(kind, mod, name, args, notation, speech, intent, tight, prec, assoc, bracket, class) = {
+#let _declare(kind, mod, name, args, notation, speech, intent, tight, prec, assoc, check-prec, bracket, class) = {
   assert(type(name) == str and name.len() > 0, message: "denote: symbol name must be a non-empty string")
   assert(mod == none or (type(mod) == dictionary and mod.at("denote-namespace", default: false)),
     message: "denote: the first argument must be a namespace from `namespace(…)`, or none")
@@ -303,6 +360,7 @@
   assert(assoc in (none, "left", "right"), message: "denote: `assoc` must be \"left\", \"right\" or none")
   assert(assoc == none or (prec != none and args > 0),
     message: "denote: " + name + " has `assoc` but no `prec` or no arguments")
+  assert(type(check-prec) == bool, message: "denote: `check-prec` must be true or false")
   let notation = if type(notation) == function { notation } else { (..a) => notation }
   // For a notation that is one `attach`: the script slots it fills, and the
   // index of the argument that is its base, if one is.
@@ -326,6 +384,7 @@
     tight: tight,
     prec: prec,
     assoc: assoc,
+    check-prec: check-prec,
     bracket: bracket,
     class: class,
     script-base: script-base,
@@ -359,20 +418,24 @@
 /// - assoc (str, none): "left" or "right". An argument with the same
 ///   precedence gets no brackets in the first ("left") or last ("right")
 ///   position, so `a + b + c` needs none.
+/// - check-prec (bool): stop the compile when an argument without brackets
+///   shows that the precedences of this symbol and the argument's print two
+///   terms alike, such as two symbols at one level with different `assoc`
+///   (see the manual). `false` on either symbol skips the check.
 /// - bracket (auto, bool, array): whether compound arguments get brackets;
 ///   an array gives one boolean per position, `false` for delimited positions.
 /// - class (str, none): maths class of the whole occurrence, for symbols whose
 ///   notation is a lone operator.
 #let symdef(ns, name, args: 0, notation: none, speech: none, intent: auto,
-  tight: false, prec: none, assoc: none, bracket: auto, class: none) = {
-  _declare("constant", ns, name, args, notation, speech, intent, tight, prec, assoc, bracket, class)
+  tight: false, prec: none, assoc: none, check-prec: true, bracket: auto, class: none) = {
+  _declare("constant", ns, name, args, notation, speech, intent, tight, prec, assoc, check-prec, bracket, class)
 }
 
 /// Declare a variable. Same parameters as `symdef`; the namespace is optional and
 /// the intent defaults to none, so assistive technology reads the glyph.
 #let vardef(name, ns: none, args: 0, notation: none, speech: none, intent: none,
-  tight: false, prec: none, assoc: none, bracket: auto, class: none) = {
-  _declare("variable", ns, name, args, notation, speech, intent, tight, prec, assoc, bracket, class)
+  tight: false, prec: none, assoc: none, check-prec: true, bracket: auto, class: none) = {
+  _declare("variable", ns, name, args, notation, speech, intent, tight, prec, assoc, check-prec, bracket, class)
 }
 
 /// The declaration of a symbol: its identity, namespace, name, kind and

@@ -6,9 +6,12 @@ Usage (from the repository root, in `nix develop`):
 Each example declares a few random symbols, builds random terms over them,
 and writes one Typst document holding every term twice: as `denote` calls,
 and as the notation a person would write by hand, bracketed by a Python model
-of the bracketing rule. Symbols get a random precedence table that a
-careful author could write (see `symbols`), so with precedence and
-associativity the output must still be unambiguous. The checks:
+of the bracketing rule. Symbols get a random precedence table. Most
+examples draw one that a careful author could write (see `precedences`), so
+with precedence and associativity the output must still be unambiguous. The
+rest draw any table (see `incoherent`), which `denote` rejects when a term
+nests two symbols whose precedences print two terms alike (`clash`). The
+checks:
 
 1. layout     The hand-written and denote PDFs have identical page content,
               with and without `--features html`.
@@ -20,7 +23,13 @@ associativity the output must still be unambiguous. The checks:
 5. mathcat    MathCAT reads every equation without an error (only when
               MATHCAT and MATHCAT_RULES are set).
 6. ambiguity  Two terms with different notation never give the same PDF page,
-              and two different terms never give the same alt text.
+              and two different terms never give the same alt text, unless
+              the check is turned off (`check-prec: false`) and one of the
+              two terms holds a nesting that `clash` flags with it on.
+7. check      With the check on, the document fails to compile, naming the
+              first clash, exactly when a term holds a nesting that `clash`
+              flags; else checks 1-6 run. `clash` never flags a coherent
+              table.
 
 Each example also holds tree rotations of its terms, which keep the symbols
 but move the brackets, to give the ambiguity check pairs worth comparing.
@@ -122,6 +131,7 @@ class Symbol:
     speech: str      # "default" or "custom"
     prec: int | None = None
     assoc: str | None = None  # "left", "right" or None
+    check: bool = True        # `check-prec`
 
     @property
     def name(self):
@@ -153,6 +163,8 @@ class Symbol:
             opts.append(f"prec: {self.prec}")
         if self.assoc is not None:
             opts.append(f'assoc: "{self.assoc}"')
+        if not self.check:
+            opts.append("check-prec: false")
         if self.speech == "custom":
             opts.append(f'speech: "w{self.index}"' if n == 0 else
                         f'speech: (..s) => "w{self.index} " + s.pos().join(" then ")')
@@ -231,6 +243,40 @@ def brackets(sym, i, child):
     return not ((sym.assoc == "left" and i == 0) or (sym.assoc == "right" and i == sym.arity - 1))
 
 
+def clash(sym, i, child, honour=True):
+    """Python copy of `_prec-clash` in src/core.typ: the kind of precedence
+    table that the nesting of `child` at position i of `sym` shows to print
+    two terms alike, or None. With `honour` false, `check-prec: false` is
+    ignored."""
+    if not sym.shape.bracket[i] or child[0] != "occ" or brackets(sym, i, child):
+        return None
+    inner = child[1]
+    if inner.arity == 0 or inner.tight or (honour and not (sym.check and inner.check)):
+        return None
+    if sym.tight:
+        return "tight"
+    if inner.prec != sym.prec or inner.assoc is None:
+        return None
+    if (sym.arity == 1) != (inner.arity == 1):
+        return "unary"
+    if sym.arity > 1 and inner.assoc != sym.assoc:
+        return "assoc"
+    return None
+
+
+def clashes(t, honour=True):
+    """The clashes in a term, in the order Typst evaluates them: arguments
+    first, then the positions of the symbol in order."""
+    if t[0] == "leaf":
+        return []
+    out = [c for k in t[2] for c in clashes(k, honour)]
+    for i, k in enumerate(t[2]):
+        kind = clash(t[1], i, k, honour)
+        if kind:
+            out.append((t[1], k[1], kind))
+    return out
+
+
 def ref_source(t):
     if t[0] == "leaf":
         return t[1]
@@ -277,7 +323,8 @@ def occurrences(t):
     sym, kids = t[1], t[2]
     info = {"symbol": sym.id, "namespace": "fz" if sym.namespaced else None, "name": sym.name,
             "kind": sym.kind, "arity": sym.arity, "tight": sym.tight, "prec": sym.prec,
-            "scripts": list(scripts(t)), "args": [structure(k) for k in kids], "speech": speech(t)}
+            "assoc": sym.assoc, "check-prec": sym.check, "scripts": list(scripts(t)),
+            "args": [structure(k) for k in kids], "speech": speech(t)}
     return [info] + [o for k in kids for o in occurrences(k)]
 
 
@@ -360,17 +407,48 @@ def precedences(draw, shapes):
 
 
 @st.composite
-def symbols(draw):
-    shapes = draw(st.lists(st.sampled_from(SHAPES), min_size=1, max_size=5))
+def incoherent(draw, shapes):
+    """Any precedence table, with few levels so that symbols often share one.
+    Symbols with the same notation still share a precedence: two `+` at
+    different levels print `a + b + c` for two terms, which no check on
+    precedences alone can see."""
+    table = {}
+    for shape in dict.fromkeys(shapes):
+        prec = draw(st.sampled_from([60, 30, 60, TOP, None]))
+        assoc = draw(st.sampled_from(["left", "right", None])) if prec and shape.arity else None
+        table[shape] = (prec, assoc)
+    return table
+
+
+# How an example draws its precedence table and the check: a coherent table
+# with the check on; any table with the check on for most symbols; any
+# table with the check off for every symbol.
+MODES = ("coherent", "checked", "unchecked")
+
+
+# Shapes whose arguments can need brackets. Any table draws them more
+# often, the prefix ones most, so that clashes are common.
+OPEN_SHAPES = [s for s in SHAPES if category(s) in (*OPEN, "tight-open")]
+OPEN_SHAPES += [s for s in OPEN_SHAPES if s.key.startswith("prefix")] * 3
+
+
+@st.composite
+def symbols(draw, mode="coherent"):
+    if mode == "coherent":
+        shapes = draw(st.lists(st.sampled_from(SHAPES), min_size=1, max_size=5))
+    else:
+        # Fewer symbols, so that the terms nest each pair more often.
+        shapes = draw(st.lists(st.sampled_from(SHAPES) | st.sampled_from(OPEN_SHAPES), min_size=2, max_size=3))
     if all(s.arity == 0 for s in shapes):
         shapes.append(draw(st.sampled_from([s for s in SHAPES if s.arity > 0])))
-    table = draw(precedences(shapes))
+    table = draw(precedences(shapes) if mode == "coherent" else incoherent(shapes))
     out = []
     for i, shape in enumerate(shapes):
         kind = draw(st.sampled_from(["constant", "variable"]))
         intents = ["auto", "name", "none"] + (["func"] if shape.arity else [])
+        check = mode == "coherent" or (mode == "checked" and draw(st.integers(0, 3)) > 0)
         out.append(Symbol(i, shape, kind, draw(st.booleans()), draw(st.sampled_from(intents)),
-                          draw(st.sampled_from(["default", "custom"])), *table[shape]))
+                          draw(st.sampled_from(["default", "custom"])), *table[shape], check))
     return out
 
 
@@ -402,14 +480,15 @@ def terms(syms, depth):
 
 @st.composite
 def batches(draw):
-    syms = draw(symbols())
+    mode = draw(st.sampled_from(MODES))
+    syms = draw(symbols(mode))
     base = draw(st.lists(terms(syms, 3), min_size=1, max_size=4))
     seen, batch = set(), []
     for t in base + [r for t in base for r in rotations(t) if all_valid(r)]:
         if identity_key(t) not in seen and len(batch) < 12:
             seen.add(identity_key(t))
             batch.append(t)
-    return syms, batch
+    return mode, syms, batch
 
 
 # --- Running Typst ---------------------------------------------------------
@@ -760,16 +839,36 @@ def mathcat(maths, batch):
 # --- The property ----------------------------------------------------------
 
 
-def check(syms, batch):
+def check(mode, syms, batch):
     EXECUTIONS[0] += 1
     WORK.mkdir(parents=True, exist_ok=True)
     src = WORK / "doc.typ"
     src.write_text(document(syms, batch), encoding="utf-8")
     try:
-        run_checks(src, batch)
+        found = [c for t in batch for c in clashes(t)]
+        # A coherent table never prints two terms alike, so the check must
+        # never fire for one.
+        assert mode != "coherent" or not found, f"the check fires for a coherent table: {found[0]}"
+        if found:
+            check_rejected(src, found[0])
+        else:
+            run_checks(src, batch)
     except AssertionError:
         (WORK / "failure.typ").write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
         raise
+
+
+def check_rejected(src, first):
+    """7. check: both paged compiles fail on the first clash."""
+    outer, inner, kind = first
+    want = [f"the precedences of {outer.id} (prec {outer.prec}", f"and {inner.id} (prec {inner.prec}",
+            f"print two terms alike ({kind}):"]
+    for flags in ((), ("--features", "html")):
+        r = subprocess.run(["typst", "compile", *flags, "--root", str(ROOT), "--ignore-system-fonts",
+                            str(src), str(WORK / "rejected.pdf")], capture_output=True, text=True, cwd=ROOT)
+        assert r.returncode != 0, f"compiled{' with --features html' if flags else ''}, but the model " \
+            f"finds a clash ({kind}) of {outer.name} over {inner.name}"
+        assert all(w in r.stderr for w in want), f"expected the error to contain {want}:\n{r.stderr.strip()}"
 
 
 def run_checks(src, batch):
@@ -851,16 +950,28 @@ def run_checks(src, batch):
     if mathcat_error:
         raise mathcat_error
 
-    # 6. ambiguity
+    # 6. ambiguity. A clash that the check skips, because a symbol has
+    # `check-prec: false`, may explain a pair.
     ref = results["ref"]
     pages, said = {}, {}
     for i, t in enumerate(batch):
         # A skipped equation is an empty page.
-        j = i if i in skip else pages.setdefault(ref[i], i)
-        assert notation_key(batch[j]) == notation_key(t), f"same PDF page for different notation:\n{show(j)}\n{show(i)}"
-        j = said.setdefault(speeches[i], i)
-        assert identity_key(batch[j]) == identity_key(t), \
-            f"same alt text {speeches[i]!r} for different terms:\n{show(j)}\n{show(i)}"
+        page = [] if i in skip else pages.setdefault(ref[i], [])
+        alike = said.setdefault(speeches[i], [])
+        for j in page:
+            assert notation_key(batch[j]) == notation_key(t) or explained(batch[j], t), \
+                f"same PDF page for different notation:\n{show(j)}\n{show(i)}"
+        for j in alike:
+            assert identity_key(batch[j]) == identity_key(t) or explained(batch[j], t), \
+                f"same alt text {speeches[i]!r} for different terms:\n{show(j)}\n{show(i)}"
+        page.append(i)
+        alike.append(i)
+
+
+def explained(a, b):
+    """Two terms that print alike are allowed only if one of them holds a
+    nesting that the check would flag with every symbol opted in."""
+    return bool(clashes(a, honour=False) or clashes(b, honour=False))
 
 
 def run(examples=50, seed=None, derandomize=False, database=True):

@@ -11,6 +11,7 @@
     "tight": false,
     "prec": null,
     "assoc": null,
+    "check-prec": true,
     "bracket": "auto",
     "class": null,
     "script-base": null,

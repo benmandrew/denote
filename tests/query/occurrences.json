@@ -7,6 +7,8 @@
     "arity": 2,
     "tight": false,
     "prec": null,
+    "assoc": null,
+    "check-prec": true,
     "scripts": [],
     "args": [
       {
@@ -31,6 +33,8 @@
     "arity": 1,
     "tight": true,
     "prec": null,
+    "assoc": null,
+    "check-prec": true,
     "scripts": [
       "t"
     ],
@@ -49,6 +53,8 @@
     "arity": 0,
     "tight": false,
     "prec": null,
+    "assoc": null,
+    "check-prec": true,
     "scripts": [],
     "args": [],
     "speech": "the identity"
@@ -61,6 +67,8 @@
     "arity": 2,
     "tight": true,
     "prec": null,
+    "assoc": null,
+    "check-prec": true,
     "scripts": [],
     "args": [
       {
@@ -89,6 +97,8 @@
     "arity": 2,
     "tight": false,
     "prec": 60,
+    "assoc": "left",
+    "check-prec": true,
     "scripts": [],
     "args": [
       {
@@ -109,6 +119,8 @@
     "arity": 0,
     "tight": false,
     "prec": null,
+    "assoc": null,
+    "check-prec": true,
     "scripts": [],
     "args": [],
     "speech": "x"
@@ -121,6 +133,8 @@
     "arity": 1,
     "tight": true,
     "prec": null,
+    "assoc": null,
+    "check-prec": true,
     "scripts": [
       "t"
     ],
@@ -139,6 +153,8 @@
     "arity": 2,
     "tight": true,
     "prec": null,
+    "assoc": null,
+    "check-prec": true,
     "scripts": [
       "b"
     ],

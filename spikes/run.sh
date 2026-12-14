@@ -107,8 +107,8 @@ for k in script display letter bar; do
   for n in literal symbol; do typst compile --input v=$k-$n fuzz/text-bracket.typ "$out/tb-$k-$n.pdf"; done
   python3 -I fuzz/same.py "$out/tb-$k-literal.pdf" "$out/tb-$k-symbol.pdf"
 done
-echo "== fuzz: precedence tables that print two terms alike (expected: same, same, same)"
-for k in assoc unary tight; do
+echo "== fuzz: precedence tables that print two terms alike (expected: same five times)"
+for k in assoc unary tight fix glyph; do
   for n in 1 2; do typst compile --root .. --input v=$k-$n fuzz/incoherent-prec.typ "$out/ip-$k-$n.pdf"; done
   python3 -I fuzz/same.py "$out/ip-$k-1.pdf" "$out/ip-$k-2.pdf"
 done

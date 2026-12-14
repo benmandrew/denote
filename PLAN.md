@@ -3,7 +3,7 @@
 ## Status (2026-12-14)
 
 - **Phase 1: done.** Results are in `findings.md`. No stop condition holds, so Phase 2 went ahead.
-- **Phase 2, v0.1 scope: done.** The package (`lib.typ`, `src/`), tests (`tests/`, 18 groups passing at the time; 25 on 2026-12-14), the worked example (`examples/group-theory.typ`, which passes PDF/UA-1) the README and the reference manual (`docs/manual.md`) are committed. `typst.toml` follows Universe conventions; nothing is published.
+- **Phase 2, v0.1 scope: done.** The package (`lib.typ`, `src/`), tests (`tests/`, 18 groups passing at the time; 30 on 2026-12-14), the worked example (`examples/group-theory.typ`, which passes PDF/UA-1) the README and the reference manual (`docs/manual.md`) are committed. `typst.toml` follows Universe conventions; nothing is published.
 - **Calibration: done** in Chrome 158 and Firefox 153; both agree with the spacing checker (`tests/README.md`).
 - **Upstream issues filed by Ben** (2026-12-13): [typst/typst#9167](https://github.com/typst/typst/issues/9167), [daisy/MathCAT#1255](https://github.com/daisy/MathCAT/issues/1255) and [#1257](https://github.com/daisy/MathCAT/issues/1257). The other recommendations at the end of `findings.md` wait on Ben.
 - **Research rechecked** (2026-12-14): Codeberg was searched through its web search and has no similar project; `denote` is still free on Typst Universe (1,832 packages); five claims marked *unverified* are settled, including how sTeX brackets (`findings.md`, "v0.2"). Check the name again before publishing.

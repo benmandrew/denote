@@ -1,14 +1,17 @@
 # Handoff: `denote`, semantic maths markup for Typst (sTeX-style)
 
-## Status (2026-12-13)
+## Status (2026-12-14)
 
 - **Phase 1: done.** Results are in `findings.md`. No stop condition holds, so Phase 2 went ahead.
-- **Phase 2, v0.1 scope: done.** The package (`lib.typ`, `src/`), tests (`tests/`, 18 groups passing), the worked example (`examples/group-theory.typ`, which passes PDF/UA-1) the README and the reference manual (`docs/manual.md`) are committed. `typst.toml` follows Universe conventions; nothing is published.
+- **Phase 2, v0.1 scope: done.** The package (`lib.typ`, `src/`), tests (`tests/`, 18 groups passing at the time; 25 on 2026-12-14), the worked example (`examples/group-theory.typ`, which passes PDF/UA-1) the README and the reference manual (`docs/manual.md`) are committed. `typst.toml` follows Universe conventions; nothing is published.
 - **Calibration: done** in Chrome 158 and Firefox 153; both agree with the spacing checker (`tests/README.md`).
-- **Waiting on Ben:** the upstream recommendations at the end of `findings.md`. Codeberg has not been searched (HTTP 429). Before publishing, check again that the name `denote` is free on Typst Universe.
+- **Upstream issues filed by Ben** (2026-12-13): [typst/typst#9167](https://github.com/typst/typst/issues/9167), [daisy/MathCAT#1255](https://github.com/daisy/MathCAT/issues/1255) and [#1257](https://github.com/daisy/MathCAT/issues/1257). The other recommendations at the end of `findings.md` wait on Ben.
+- **Research rechecked** (2026-12-14): Codeberg was searched through its web search and has no similar project; `denote` is still free on Typst Universe (1,832 packages); five claims marked *unverified* are settled, including how sTeX brackets (`findings.md`, "v0.2"). Check the name again before publishing.
 - **v0.2 features: done** (2026-12-13), with the package version kept at 0.1.0 at Ben's request. Symbols take `prec` and `assoc` (`docs/manual.md`, "Brackets"), and `alt-text` reaches equations inside `context` blocks, tables and grids (`findings.md`, "v0.2").
 - **Alt-text optimisation: done** (2026-12-13). Tables and grids are rebuilt cell by cell and need no rules: 2,000 equations in a table take 922 ms, down from 7,161 ms. In `context` blocks, equations share one rule per alt text, and the most common alt text gets a plain set rule: 2,000 distinct bodies with one alt text take 763 ms, down from 8,756 ms. Distinct alt texts in one block still cost the square of their number (2,000 take 4,279 ms), because show rules refuse location selectors in 0.15.1, so one rule per equation is not possible (`findings.md`, "v0.2"). PDF/UA-1 passes and the layout tests are unchanged.
-- **Open for Ben:** the precedence defaults in `findings.md`, "v0.2": higher numbers bind tighter, `assoc` is `"left"` or `"right"`, and a symbol without `prec` keeps v0.1 bracketing.
+- **Property-based tests: done** (2026-12-13). `tests/fuzz.py` checks random symbols and terms against a Python model; `run.py` runs 20 examples as its 25th group. Fixes from what it found (`findings.md`, "Found by the property-based tests"): symbol arguments in alt text; occurrences with scripts merge with an outer script in PDF; a large-operator component with `class: "large"` keeps its limits; and a scripted argument at a script base gets brackets where merged scripts would print two terms alike (2026-12-14). The remaining open bugs there all need a Typst change.
+- **Open for Ben:** whether `denote` should warn about precedence tables that print two terms alike (`spikes/fuzz/incoherent-prec.typ`), and the script bracket rule's exception for `x_i^2` (`docs/manual.md`, "Brackets").
+- **Open for Ben:** the precedence defaults in `findings.md`, "v0.2": higher numbers bind tighter, `assoc` is `"left"` or `"right"`, and a symbol without `prec` keeps v0.1 bracketing. sTeX uses the opposite direction, with one number per argument slot (`findings.md`, "Precedence").
 
 ## Goal
 

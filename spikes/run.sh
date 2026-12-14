@@ -57,9 +57,9 @@ done
 for v in outside in-base in-script styled labelled styled-attach; do python3 -I fuzz/same.py "$out/sm-ref.pdf" "$out/sm-$v.pdf"; done
 for v in sub-in-base sub-in-script; do python3 -I fuzz/same.py "$out/sm-sub-ref.pdf" "$out/sm-$v.pdf"; done
 python3 -I fuzz/same.py "$out/sm-prime-ref.pdf" "$out/sm-prime.pdf"
-echo "== fuzz: draft issue, label on a script base (expected: plain 10.751, labelled 13.391; x the same)"
+echo "== fuzz: label on a script base, typst/typst#9168 (expected: plain 10.751, labelled 13.391; x the same)"
 typst eval 'query(<out>).first().value' --in fuzz/label-kerning.typ --root ..
-echo "== fuzz: draft issue, text before a bracket (expected: script 24.171 and 21.615; the rest pairwise equal)"
+echo "== fuzz: comma in lr, the cause of text before ] (expected: literal and escaped comma 24.171; no space and symbol 21.615; display equal)"
 typst eval 'query(<out>).first().value' --in fuzz/bracket-width.typ --root ..
 echo "== fuzz: outer script into an empty slot (expected: sup-of-sub same, sub-of-sup same, sup-of-sup differs; sub-of-merged and sup-of-nested same)"
 for v in merged sup-of-sub sub-of-sup sup-of-sup; do

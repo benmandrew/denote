@@ -105,7 +105,7 @@ SHAPES = (
         Shape("frac", 2, "frac({0}, {1})", "frac({0}, {1})", tight=True, bracket=(False, False)),
         Shape("binom", 2, "binom({0}, {1})", "binom({0}, {1})", tight=True, bracket=(False, False)),
         Shape("call gcd", 2, "#comp($gcd$, class: \"large\") ({0}, {1})", "gcd ({0}, {1})", tight=True, bracket=(False, False)),
-        Shape("interval", 2, "lr(#comp($[$) {0}, {1} #comp($]$))", "lr([ {0}, {1} ])", tight=True,
+        Shape("interval", 2, "lr(#comp($[$) {0}\\, {1} #comp($]$))", "lr([ {0}, {1} ])", tight=True,
               bracket=(False, False)),
         Shape("subscript", 2, "{0}_({1})", "{0}_({1})", tight=True, bracket=(True, False)),
         Shape("sum", 3, "#comp($sum$, class: \"large\")_({0})^({1}) {2}", "sum_({0})^({1}) {2}", bracket=(False, False, True)),
@@ -667,21 +667,6 @@ def large_after_component(t, script=False):
     return False
 
 
-def text_before_bracket(t, script=False):
-    """In script style, text is directly before a `]` component. Typst lays
-    out text before a literal `]` wider than before the same glyph in content,
-    so the component moves it, in PDF (spikes/fuzz/text-bracket.typ)."""
-    if t[0] == "leaf":
-        return False
-    sym, kids = t[1], t[2]
-    for i, k in enumerate(kids):
-        if script and k[1] == '#"t"' and re.search(r"\{%d\} #comp\(\$\]\$\)" % i, sym.shape.notation):
-            return True
-        if text_before_bracket(k, script_positions(sym, i, script)):
-            return True
-    return False
-
-
 def text_in_script(t, script=False):
     """Text is next to a space inside a script or a fraction. In script style Typst keeps the
     space as a 0.2222 em gap in HTML, but the argument wrapper means the space
@@ -875,8 +860,7 @@ def run_checks(src, batch):
     n = len(batch)
     show = lambda i: f"equation {i}: {denote_source(batch[i])}  (by hand: {ref_source(batch[i])})"  # noqa: E731
 
-    skip = [i for i, t in enumerate(batch) if component_subscript_base(t) or occurrence_subscript_base(t)
-            or text_before_bracket(t)]
+    skip = [i for i, t in enumerate(batch) if component_subscript_base(t) or occurrence_subscript_base(t)]
     # Each skip list needs its own reference: a skipped equation changes the
     # font subset, and so the bytes, of the others.
     skip_html = sorted(set(skip) | {i for i, t in enumerate(batch) if occurrence_script_base(t)})

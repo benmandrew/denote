@@ -12,7 +12,7 @@
 - **Property-based tests: done** (2026-12-13). `tests/fuzz.py` checks random symbols and terms against a Python model; `run.py` runs 20 examples as its 25th group. Fixes from what it found (`findings.md`, "Found by the property-based tests"): symbol arguments in alt text; occurrences with scripts merge with an outer script in PDF; a large-operator component with `class: "large"` keeps its limits; and a scripted argument at a script base gets brackets where merged scripts would print two terms alike (2026-12-14). The remaining open bugs there all need a Typst change.
 - **Precedence check: done** (2026-12-14). As Ben decided, the compile stops by default when a precedence table prints two terms alike, and `check-prec: false` on a symbol turns it off (`docs/manual.md`, "Brackets"; `findings.md`, "Precedence tables that print two terms alike"). Two such tables need the notation to detect and are not checked.
 - **Decided (Ben, 2026-12-14):** keep the script bracket rule's exception for `x_i^2`, and keep "higher binds tighter" for `prec`.
-- **Draft Typst issues** for Ben (2026-12-14): `spikes/fuzz/typst-issue-label-script.md` and `spikes/fuzz/typst-issue-text-bracket.md`.
+- **Filed** (2026-12-14): [typst/typst#9168](https://github.com/typst/typst/issues/9168), a label on a script base moves the subscript. The `]` width case turned out to be a comma separating the arguments of `lr`, not a Typst bug (`findings.md`).
 - **Precedence defaults** (`findings.md`, "v0.2"): higher numbers bind tighter, `assoc` is `"left"` or `"right"`, and a symbol without `prec` keeps v0.1 bracketing. sTeX uses the opposite direction, with one number per argument slot (`findings.md`, "Precedence"); Ben kept the current direction on 2026-12-14.
 
 ## Goal

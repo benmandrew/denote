@@ -47,7 +47,7 @@ Otherwise it gets brackets, including whenever either symbol has no `prec`. A sy
 #let nle = symdef(num, "le", args: 2, prec: 30, …)
 ```
 
-With these, `nle(nadd(nadd(a, b), c), d)` renders as $a + b + c ≤ d$, `nadd(a, nadd(b, c))` as $a + (b + c)$, and `nmul(nadd(a, b), c)` as $(a + b) ⋅ c$. Precedences are plain numbers compared across all symbols, so symbols from different namespaces need agreeing scales. The tests use 30 for relations, 60 for addition, 70 for multiplication and 75 for prefix negation.
+With these, `nle(nadd(nadd(a, b), c), d)` renders as $a + b + c ≤ d$, `nadd(a, nadd(b, c))` as $a + (b + c)$, and `nmul(nadd(a, b), c)` as $(a + b) ⋅ c$. Precedences are plain numbers compared across all symbols, so symbols from different namespaces need agreeing scales. sTeX runs the other way, with lower numbers binding tighter, so numbers taken from sTeX declarations must be inverted. The tests use 30 for relations, 60 for addition, 70 for multiplication and 75 for prefix negation.
 
 A notation that is one script, such as `#a^#comp($-1$)` or `#a _#b`, needs one more rule. Typst moves an outer script into an empty slot of its base, so `nidx(ginv(a), b)` and `ginv(nidx(a, b))` would both print as $a_b^{-1}$. An occurrence with scripts at the script base of another symbol's notation therefore gets brackets, tight or not, unless it has only subscripts and the outer notation adds only superscripts. So `ginv(nidx(a, b))` renders as $a_b^{-1}$, read as the inverse of $a_b$ like $x_i^2$, while `nidx(ginv(a), b)` renders as $(a^{-1})_b$ and `ginv(ginv(a))` as $(a^{-1})^{-1}$.
 

@@ -188,11 +188,38 @@ def concept_name(ident):
 
 # A term is ("leaf", source, speech) or ("occ", symbol, (child, …)).
 
+# The argument a script shape sets as its base (or None), and the script
+# slots it fills, in the order of `_script-keys` in src/core.typ.
+SCRIPT_SLOTS = {"postfix ^-1": (0, ("t",)), "postfix ^T": (0, ("t",)),
+                "subscript": (0, ("b",)), "index P": (None, ("b",))}
+SCRIPT_KEYS = ("t", "b", "tr", "br", "tl", "bl")
+
+
+def scripts(t):
+    """The script slots a term fills at its top level: the `scripts` entry of
+    its metadata. An unbracketed base merges its slots with the notation's."""
+    if t[0] == "leaf":
+        return tuple(k for k, c in (("t", "^"), ("b", "_")) if c in t[1])
+    base, own = SCRIPT_SLOTS.get(t[1].shape.key, (None, ()))
+    if base is None or brackets(t[1], base, t[2][base]):
+        return own
+    below = scripts(t[2][base])
+    return tuple(k for k in SCRIPT_KEYS if k in own or k in below)
+
+
+def script_clash(own, inner):
+    """Python copy of `_script-clash` in src/core.typ."""
+    return bool(inner) and not (all(k in ("b", "br") for k in inner) and all(k in ("t", "tr") for k in own))
+
+
 def brackets(sym, i, child):
-    """Python copy of `_needs-brackets` in src/core.typ, for a position that
-    `bracket` does not exclude."""
+    """Python copy of the bracket rule in `_make` and `_needs-brackets` in
+    src/core.typ, for a position that `bracket` does not exclude."""
     if not sym.shape.bracket[i] or child[0] != "occ":
         return False
+    base, own = SCRIPT_SLOTS.get(sym.shape.key, (None, ()))
+    if base == i and script_clash(own, scripts(child)):
+        return True
     inner = child[1]
     if inner.arity == 0 or inner.tight:
         return False
@@ -250,7 +277,7 @@ def occurrences(t):
     sym, kids = t[1], t[2]
     info = {"symbol": sym.id, "namespace": "fz" if sym.namespaced else None, "name": sym.name,
             "kind": sym.kind, "arity": sym.arity, "tight": sym.tight, "prec": sym.prec,
-            "args": [structure(k) for k in kids], "speech": speech(t)}
+            "scripts": list(scripts(t)), "args": [structure(k) for k in kids], "speech": speech(t)}
     return [info] + [o for k in kids for o in occurrences(k)]
 
 
@@ -492,7 +519,8 @@ def starts_fence(t):
     if t[0] == "leaf":
         return False
     sym, kids = t[1], t[2]
-    if sym.shape.notation.startswith("lr("):
+    if sym.shape.notation.startswith(("lr(", "binom(")):
+        # In MathML, `binom` is an `<mo>(</mo>` before the `mfrac`.
         return True
     return sym.shape.notation.startswith("{0}") and (brackets(sym, 0, kids[0]) or starts_fence(kids[0]))
 
@@ -542,15 +570,17 @@ def script_positions(sym, i, script):
 
 
 def large_after_component(t, script=False):
-    """In script style, an argument that follows a component starts with a
-    large operator. Typst gives `x_(a compose sin(a))` a 1/6 em gap as the
-    lspace of sin, which the HTML argument wrapper hides; display style has
-    no gap (spikes/fuzz/large-argument.typ)."""
+    """In script style, an argument that follows a component or a comma
+    starts with a large operator. Typst gives `x_(a compose sin(a))` a 1/6 em
+    gap as the lspace of sin, and leaves the lspace of the sum in
+    `x_(gcd (a, sum_(i)^(n) x))` to the browser, which gives 1/6 em; inside
+    the HTML argument wrapper the operator comes first and gets
+    `lspace="0em"`. Display style has no gap (spikes/fuzz/large-argument.typ)."""
     if t[0] == "leaf":
         return False
     sym, kids = t[1], t[2]
     for i, k in enumerate(kids):
-        if script and re.search(r"#comp\([^)]*\)\s*\{%d\}" % i, sym.shape.notation) \
+        if script and re.search(r"(#comp\([^)]*\)|,)\s*\{%d\}" % i, sym.shape.notation) \
                 and starts_large(k) and not brackets(sym, i, k):
             return True
         if large_after_component(k, script_positions(sym, i, script)):

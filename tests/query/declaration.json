@@ -12,7 +12,9 @@
     "prec": null,
     "assoc": null,
     "bracket": "auto",
-    "class": null
+    "class": null,
+    "script-base": null,
+    "script-keys": []
   },
   {
     "id": "algebra/group?id",

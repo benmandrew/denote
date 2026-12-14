@@ -194,6 +194,26 @@
   not ((decl.assoc == "left" and i == 0) or (decl.assoc == "right" and i == decl.arity - 1))
 }
 
+// The script slots that argument `x` fills at its top level: an
+// occurrence records them in its metadata, and a hand-written `attach` has
+// them as fields.
+#let _arg-scripts(x, inner) = {
+  if inner != none { return inner.scripts }
+  let x = unwrap(x)
+  if type(x) != content or x.func() != math.attach { return () }
+  _script-keys.filter(k => x.has(k) and x.at(k) != none)
+}
+
+// Whether scripts `own` on a base that fills `inner` would make two terms
+// print alike. Typst moves an outer script into an empty slot of a base
+// `attach`, through nested ones too (`spikes/fuzz/script-merge.typ`), so
+// `nidx(ginv(a), b)` and `ginv(nidx(a, b))` would both be `a_b^(-1)`. The
+// usual reading of `x_i^2` is the square of `x_i`, so only subscripts on
+// the base with superscripts added need no brackets.
+#let _script-clash(own, inner) = {
+  inner.len() > 0 and not (inner.all(k => k in ("b", "br")) and own.all(k => k in ("t", "tr")))
+}
+
 // The occurrence of a symbol with the given arguments.
 #let _make(decl, prep, ..call) = {
   let named = call.named()
@@ -208,11 +228,16 @@
   let speeches = ()
   let structure = ()
   let shown = ()
+  let scripts = decl.script-keys
   for (i, x) in args.enumerate() {
     let inner = occ-info(x)
+    let base = i == decl.script-base
+    let below = if base { _arg-scripts(x, inner) } else { () }
     // A bracketed argument is spoken in brackets too, so alt text is
     // unambiguous.
-    let br = prep.bracket.at(i) and inner != none and _needs-brackets(decl, i, inner)
+    let br = prep.bracket.at(i) and inner != none and (
+      _needs-brackets(decl, i, inner) or (base and _script-clash(decl.script-keys, below)))
+    if base and not br { scripts = _script-keys.filter(k => k in scripts or k in below) }
     let s = if inner == none { speak(x) } else { inner.speech }
     speeches.push(if br { "(" + s + ")" } else { s })
     structure.push(if inner == none { (text: s) } else { (symbol: inner.symbol, args: inner.args) })
@@ -233,6 +258,7 @@
     arity: decl.arity,
     tight: decl.tight,
     prec: decl.prec,
+    scripts: scripts,
     args: structure,
     speech: speech,
   )
@@ -278,6 +304,16 @@
   assert(assoc == none or (prec != none and args > 0),
     message: "denote: " + name + " has `assoc` but no `prec` or no arguments")
   let notation = if type(notation) == function { notation } else { (..a) => notation }
+  // For a notation that is one `attach`: the script slots it fills, and the
+  // index of the argument that is its base, if one is.
+  let probe = range(args).map(i => [#metadata(i)<denote-probe>])
+  let n = unwrap(notation(..probe))
+  let script-base = none
+  let script-keys = ()
+  if type(n) == content and n.func() == math.attach {
+    script-base = probe.position(x => x == unwrap(n.base))
+    script-keys = _script-keys.filter(k => n.has(k) and n.at(k) != none)
+  }
   let decl = (
     id: if mod == none { name } else { mod.path + "?" + name },
     namespace: if mod == none { none } else { mod.path },
@@ -292,6 +328,8 @@
     assoc: assoc,
     bracket: bracket,
     class: class,
+    script-base: script-base,
+    script-keys: script-keys,
   )
   let prep = _prepare(decl)
   if args == 0 { _make(decl, prep) } else { (..call) => _make(decl, prep, ..call) }
@@ -311,7 +349,8 @@
 ///   "composed-with" or "inverse:postfix"; or `($a, $b, …) => str` for full
 ///   control. `auto` derives a name from the identity; `none` emits no intent.
 /// - tight (bool): the notation binds tighter than any operator (a script,
-///   a call or a delimited form), so it never gets brackets as an argument.
+///   a call or a delimited form), so it gets no brackets as an argument,
+///   except with scripts at the base of another script (see the manual).
 /// - prec (int, float, none): how tightly the notation binds; higher binds
 ///   tighter. As an argument of a symbol that also has a precedence, it gets
 ///   brackets only if it binds less tightly, or equally on a side that

@@ -18,7 +18,7 @@ The parameters of `symdef`:
 - `notation`: `(a, b, …) => content`, or content when `args` is 0. All of a 0-ary notation is its component.
 - `speech`: `(a, b, …) => str` over the arguments' speech, used for alt text. It defaults to the name.
 - `intent`: a MathML intent concept name such as `"composed-with"`, with optional properties such as `"inverse:postfix"`. A function `($a, $b, …) => str` gives full control. `auto` derives a name from the identity, and `none` emits no intent.
-- `tight`: the notation binds tighter than any operator (a script, a call or a delimited form), so it never gets brackets as an argument.
+- `tight`: the notation binds tighter than any operator (a script, a call or a delimited form), so it gets no brackets as an argument, except with scripts at the base of another script ([Brackets](#brackets)).
 - `prec`: a number for how tightly the notation binds; higher binds tighter. See [Brackets](#brackets).
 - `assoc`: `"left"` or `"right"`, for a notation such as `+` whose repeated use needs no brackets on one side. It needs `prec`.
 - `bracket`: whether compound arguments get brackets. An array gives one boolean per position; use `false` where the notation already delimits the argument, as a fraction does.
@@ -34,7 +34,7 @@ Notation functions are called in maths, so their names need at least two letters
 
 An argument gets no brackets if any of these holds:
 
-- its symbol has no arguments, or is marked `tight`;
+- its symbol has no arguments, or is marked `tight` (but see scripts below);
 - its position is marked `false` in `bracket`, because the notation already delimits it;
 - both symbols have a `prec`, and the argument's is higher;
 - both have the same `prec`, and the argument is in the first position of a symbol with `assoc: "left"` or the last position of one with `assoc: "right"`.
@@ -48,6 +48,8 @@ Otherwise it gets brackets, including whenever either symbol has no `prec`. A sy
 ```
 
 With these, `nle(nadd(nadd(a, b), c), d)` renders as $a + b + c ≤ d$, `nadd(a, nadd(b, c))` as $a + (b + c)$, and `nmul(nadd(a, b), c)` as $(a + b) ⋅ c$. Precedences are plain numbers compared across all symbols, so symbols from different namespaces need agreeing scales. The tests use 30 for relations, 60 for addition, 70 for multiplication and 75 for prefix negation.
+
+A notation that is one script, such as `#a^#comp($-1$)` or `#a _#b`, needs one more rule. Typst moves an outer script into an empty slot of its base, so `nidx(ginv(a), b)` and `ginv(nidx(a, b))` would both print as $a_b^{-1}$. An occurrence with scripts at the script base of another symbol's notation therefore gets brackets, tight or not, unless it has only subscripts and the outer notation adds only superscripts. So `ginv(nidx(a, b))` renders as $a_b^{-1}$, read as the inverse of $a_b$ like $x_i^2$, while `nidx(ginv(a), b)` renders as $(a^{-1})_b$ and `ginv(ginv(a))` as $(a^{-1})^{-1}$.
 
 Only the arguments of `denote` symbols are bracketed. Hand-written notation around an occurrence is left as it is, so `$-nadd(a, b)$` renders as $-a + b$; write `$-(nadd(a, b))$` for the negation of a sum.
 
@@ -92,7 +94,7 @@ Every occurrence is a `metadata` element labelled `<denote-occ>`:
 typst eval 'query(<denote-occ>).map(it => it.value)' --in doc.typ
 ```
 
-Each value holds the identity, namespace, name, kind, arity, argument structure and speech. `query` returns them in document order. An occurrence whose notation is one script, such as `ginv(a)` with notation `#a^#comp($-1$)`, keeps its metadata at the start of the script, so that Typst can merge it with an outer script in PDF. It therefore comes after the occurrences in its base: `ginv(gop(a, b))` gives `gop` first. `declaration(sym)` and `identity(sym)` return the same information for a symbol in Typst code. `denote` builds no symbol list; a list package can read this metadata.
+Each value holds the identity, namespace, name, kind, arity, argument structure and speech, and `scripts`: the script slots (`"t"`, `"b"`, …) that the occurrence fills at its top level, which the bracket rule for scripts reads. `query` returns them in document order. An occurrence whose notation is one script, such as `ginv(a)` with notation `#a^#comp($-1$)`, keeps its metadata at the start of the script, so that Typst can merge it with an outer script in PDF. It therefore comes after the occurrences in its base: `ginv(gop(a, b))` gives `gop` first. `declaration(sym)` and `identity(sym)` return the same information for a symbol in Typst code. `denote` builds no symbol list; a list package can read this metadata.
 
 ## Relation to sTeX and MathML intent
 

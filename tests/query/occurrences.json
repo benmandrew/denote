@@ -7,6 +7,7 @@
     "arity": 2,
     "tight": false,
     "prec": null,
+    "scripts": [],
     "args": [
       {
         "text": "a"
@@ -30,6 +31,9 @@
     "arity": 1,
     "tight": true,
     "prec": null,
+    "scripts": [
+      "t"
+    ],
     "args": [
       {
         "text": "b"
@@ -45,6 +49,7 @@
     "arity": 0,
     "tight": false,
     "prec": null,
+    "scripts": [],
     "args": [],
     "speech": "the identity"
   },
@@ -56,6 +61,7 @@
     "arity": 2,
     "tight": true,
     "prec": null,
+    "scripts": [],
     "args": [
       {
         "text": "(..) => .."
@@ -83,6 +89,7 @@
     "arity": 2,
     "tight": false,
     "prec": 60,
+    "scripts": [],
     "args": [
       {
         "symbol": "x",
@@ -102,6 +109,7 @@
     "arity": 0,
     "tight": false,
     "prec": null,
+    "scripts": [],
     "args": [],
     "speech": "x"
   },
@@ -113,6 +121,9 @@
     "arity": 1,
     "tight": true,
     "prec": null,
+    "scripts": [
+      "t"
+    ],
     "args": [
       {
         "text": "a"
@@ -128,6 +139,9 @@
     "arity": 2,
     "tight": true,
     "prec": null,
+    "scripts": [
+      "b"
+    ],
     "args": [
       {
         "symbol": "algebra/group?inv",
@@ -141,6 +155,6 @@
         "text": "b"
       }
     ],
-    "speech": "the inverse of a sub b"
+    "speech": "(the inverse of a) sub b"
   }
 ]

@@ -22,7 +22,7 @@ Tytanic is not used: it cannot run HTML tests or pass `--features` ([tytanic#200
 
 ## Property-based tests
 
-`tests/fuzz.py` declares random symbols (notation shapes, kinds, intents, speech, `prec` and `assoc`), builds random terms over them with their tree rotations, and checks each term against a Python model of the notation, the bracketing rule and the speech. The precedence tables avoid the patterns that are ambiguous by design (`spikes/fuzz/incoherent-prec.typ`), so with them the ambiguity check must still pass. Its docstring lists the six checks: layout against the hand-written form, metadata, alt text, HTML spacing and `intent` structure, MathCAT, and ambiguity.
+`tests/fuzz.py` declares random symbols (notation shapes, kinds, intents, speech, `prec` and `assoc`), builds random terms over them with their tree rotations, and checks each term against a Python model of the notation, the bracketing rule and the speech. Most examples draw precedence tables without the patterns that are ambiguous by design (`spikes/fuzz/incoherent-prec.typ`), so with them the ambiguity check must still pass. The others draw any table, and check that `denote` stops the compile exactly when a Python model of its precedence check says it should, and that with the check off every pair of terms that print alike holds a nesting the model flags. Its docstring lists the seven checks: layout against the hand-written form, metadata, alt text, HTML spacing and `intent` structure, MathCAT, ambiguity, and the precedence check.
 
 `run.py` runs 20 examples in a fixed order, so the normal loop is repeatable. For a longer search with fresh examples:
 

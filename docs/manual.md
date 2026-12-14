@@ -9,7 +9,7 @@ A *symbol* has an identity, an *arity* (its number of arguments), a notation and
 | Function | Purpose |
 |---|---|
 | `namespace(path)` | A namespace; `namespace("algebra/group")` and the name `op` give the identity `algebra/group?op`. |
-| `symdef(ns, name, args:, notation:, speech:, intent:, tight:, prec:, assoc:, bracket:, class:)` | Declare a constant symbol. `ns` may be `none`. |
+| `symdef(ns, name, args:, notation:, speech:, intent:, tight:, prec:, assoc:, check-prec:, bracket:, class:)` | Declare a constant symbol. `ns` may be `none`. |
 | `vardef(name, ns:, …)` | Declare a variable. Same parameters; the intent defaults to `none`, so assistive technology reads the glyph. |
 | `comp(body, class:)` | Inside a notation, mark the glyphs that are the symbol itself, as opposed to its arguments. These are highlighted and linked. |
 
@@ -21,6 +21,7 @@ The parameters of `symdef`:
 - `tight`: the notation binds tighter than any operator (a script, a call or a delimited form), so it gets no brackets as an argument, except with scripts at the base of another script ([Brackets](#brackets)).
 - `prec`: a number for how tightly the notation binds; higher binds tighter. See [Brackets](#brackets).
 - `assoc`: `"left"` or `"right"`, for a notation such as `+` whose repeated use needs no brackets on one side. It needs `prec`.
+- `check-prec`: `true` by default, so the compile stops when the precedences of this symbol and of an argument print two terms alike ([Brackets](#brackets)). `false` turns the check off for every pair that includes this symbol.
 - `bracket`: whether compound arguments get brackets. An array gives one boolean per position; use `false` where the notation already delimits the argument, as a fraction does.
 - `class`: the maths class of the whole occurrence, for a symbol whose notation is a lone operator.
 
@@ -50,6 +51,21 @@ Otherwise it gets brackets, including whenever either symbol has no `prec`. A sy
 With these, `nle(nadd(nadd(a, b), c), d)` renders as $a + b + c ≤ d$, `nadd(a, nadd(b, c))` as $a + (b + c)$, and `nmul(nadd(a, b), c)` as $(a + b) ⋅ c$. Precedences are plain numbers compared across all symbols, so symbols from different namespaces need agreeing scales. sTeX runs the other way, with lower numbers binding tighter, so numbers taken from sTeX declarations must be inverted. The tests use 30 for relations, 60 for addition, 70 for multiplication and 75 for prefix negation.
 
 A notation that is one script, such as `#a^#comp($-1$)` or `#a _#b`, needs one more rule. Typst moves an outer script into an empty slot of its base, so `nidx(ginv(a), b)` and `ginv(nidx(a, b))` would both print as $a_b^{-1}$. An occurrence with scripts at the script base of another symbol's notation therefore gets brackets, tight or not, unless it has only subscripts and the outer notation adds only superscripts. So `ginv(nidx(a, b))` renders as $a_b^{-1}$, read as the inverse of $a_b$ like $x_i^2$, while `nidx(ginv(a), b)` renders as $(a^{-1})_b$ and `ginv(ginv(a))` as $(a^{-1})^{-1}$.
+
+### Tables that print two terms alike
+
+Some precedence tables make two different terms print alike. The compile then stops with an error that names both symbols, the kind of table, and two such terms. The check runs where an argument gets no brackets, and compares only the two symbols' `prec`, `assoc`, `tight` and arity, so it costs a few comparisons for each argument. It stops these tables:
+
+- *tight*: a tight symbol whose argument is not tight and does not bind more loosely. With `iv` tight at `prec: 10` and `pl` at 60, `iv(pl(a, b))` and `pl(a, iv(b))` both print as $a + b^{-1}$. Give a tight symbol with an open position, such as a script base, a `prec` above every other symbol, or none.
+- *assoc*: two symbols with more than one argument, at one level, with `"left"` and `"right"`. `ll(rr(a, b), c)` and `rr(a, ll(b, c))` both print as $a + b + c$. Give symbols at one level the same `assoc`.
+- *unary*: a symbol with one argument and one with more, at one level, both with `assoc`. `assoc` on a one-argument symbol names its only position, so `ng(ll(a, b))` and `ll(ng(a), b)` both print as $-a + b$. Put prefix operators at their own level, as the tests do with negation at 75.
+
+The check reads no notation, so it also stops some *unary* tables where the two terms differ, such as a prefix operator and a right-associative one at one level. It does not see two tables that print terms alike:
+
+- one-argument symbols at one level with `assoc`, one prefix and one postfix: `pre(post(a))` and `post(pre(a))` both print as $-a!$;
+- two symbols with the same notation at different levels: with `hi` above `lo`, `lo(hi(a, b), c)` and `lo(a, hi(b, c))` both print as $a + b + c$.
+
+`check-prec: false` on either symbol of a pair turns the check off for that pair. `spikes/fuzz/incoherent-prec.typ` shows all five tables.
 
 Only the arguments of `denote` symbols are bracketed. Hand-written notation around an occurrence is left as it is, so `$-nadd(a, b)$` renders as $-a + b$; write `$-(nadd(a, b))$` for the negation of a sum.
 
@@ -94,7 +110,7 @@ Every occurrence is a `metadata` element labelled `<denote-occ>`:
 typst eval 'query(<denote-occ>).map(it => it.value)' --in doc.typ
 ```
 
-Each value holds the identity, namespace, name, kind, arity, argument structure and speech, and `scripts`: the script slots (`"t"`, `"b"`, …) that the occurrence fills at its top level, which the bracket rule for scripts reads. `query` returns them in document order. An occurrence whose notation is one script, such as `ginv(a)` with notation `#a^#comp($-1$)`, keeps its metadata at the start of the script, so that Typst can merge it with an outer script in PDF. It therefore comes after the occurrences in its base: `ginv(gop(a, b))` gives `gop` first. `declaration(sym)` and `identity(sym)` return the same information for a symbol in Typst code. `denote` builds no symbol list; a list package can read this metadata.
+Each value holds the identity (`symbol`), `namespace`, `name`, `kind`, `arity`, argument structure (`args`) and `speech`. It also holds what the bracket rules read from an argument: `tight`, `prec`, `assoc` and `check-prec` as declared, and `scripts`, the script slots (`"t"`, `"b"`, …) that the occurrence fills at its top level. `query` returns them in document order. An occurrence whose notation is one script, such as `ginv(a)` with notation `#a^#comp($-1$)`, keeps its metadata at the start of the script, so that Typst can merge it with an outer script in PDF. It therefore comes after the occurrences in its base: `ginv(gop(a, b))` gives `gop` first. `declaration(sym)` and `identity(sym)` return the same information for a symbol in Typst code. `denote` builds no symbol list; a list package can read this metadata.
 
 ## Relation to sTeX and MathML intent
 
